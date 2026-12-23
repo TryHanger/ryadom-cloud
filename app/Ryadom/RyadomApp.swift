@@ -64,6 +64,7 @@ struct Selling: Identifiable, Equatable { var trigger: String, auto = false; var
         #endif
         session.market = (Locale.current.region?.identifier ?? "", Bundle.main.preferredLocalizations.first == "ru" ? "ru" : "en")
         location.onPoint = { [session] p in await session.moved(to: p) }
+        location.isSharing = { [session] in session.me?.sharing }
         location.onPermission = { [session] ok in await session.setPermission(ok) }
         #if DEBUG
         if !Demo.isOn { Journal.shared.add("start") }

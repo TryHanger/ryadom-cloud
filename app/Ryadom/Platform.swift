@@ -92,8 +92,8 @@ struct Keychain: Vault {
     }
 }
 
-/// ADR-005: live updates while the app is open; when it is closed and "Always" is allowed, iOS wakes it on leaving the circle around the last place,
-/// on significant changes and on visits.
+/// ADR-008: with "Always" the phone tells the place also in the background: precisely on the way, roughly while the person stays in one place.
+/// If the app is not running at all, iOS starts it on leaving the circle around the last place, on significant changes and on visits.
 @MainActor @Observable final class LocationService: NSObject {
     private(set) var status = CLAuthorizationStatus.notDetermined
     @ObservationIgnored var onPoint: (@MainActor (Point) async -> Session.Outcome)?
@@ -104,6 +104,14 @@ struct Keychain: Vault {
     /// Asks for one fresh place after a wake-up. Apart from `manager`: the two kinds of answers must not be mixed up.
     @ObservationIgnored private let once = CLLocationManager()
     @ObservationIgnored private var asking: [CheckedContinuation<CLLocation?, Never>] = []
+    /// Runs in the background too, only with "Always" and only while the person shares.
+    @ObservationIgnored private let stream = CLLocationManager()
+    @ObservationIgnored private var streaming = false
+    @ObservationIgnored private var pace = Pace(now: .now)
+    @ObservationIgnored private var restTimer: Task<Void, Never>?
+    @ObservationIgnored private var streamedAt = Date.distantPast
+    /// nil: not known yet, the app has only just started.
+    @ObservationIgnored var isSharing: (@MainActor () -> Bool?)?
     @ObservationIgnored private var question = 0
     @ObservationIgnored private var fence: Fence?
     @ObservationIgnored private var updates: Task<Void, Never>?
@@ -116,6 +124,8 @@ struct Keychain: Vault {
         guard demo == nil else { return }
         once.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         once.delegate = self
+        stream.delegate = self
+        stream.pausesLocationUpdatesAutomatically = false // iOS would not start it again by itself
         // iOS keeps the circle while the app is closed
         if let c = manager.monitoredRegions.first(where: { $0.identifier == Self.here }) as? CLCircularRegion { fence = Fence(lat: c.center.latitude, lon: c.center.longitude, radius: c.radius) }
         manager.delegate = self // hears the current status and the reason of the wake-up at once
@@ -166,9 +176,10 @@ struct Keychain: Vault {
             manager.stopMonitoringVisits()
             unfence()
         }
+        if always, active || isSharing?() != false { startStream() } else { stopStream() }
         updates?.cancel()
         updates = nil
-        guard active, allowed else { return }
+        guard active, allowed, !streaming else { return }
         updates = Task { [weak self] in
             do {
                 for try await u in CLLocationUpdate.liveUpdates() {
@@ -189,10 +200,65 @@ struct Keychain: Vault {
         #if DEBUG
         Journal.shared.add(why, age: Date.now.timeIntervalSince(at), accuracy: accuracy, result: result)
         #endif
-        if result == .off { unfence() } else if always, watch(p), !active {
+        if result == .off {
+            unfence()
+            if !active { stopStream() }
+        } else if always, !active, !streaming {
+            startStream() // iOS has started the closed app: go on from here
+        }
+        if result != .off, always, watch(p), !active {
             try? await Task.sleep(for: .seconds(3)) // do not fall asleep before iOS says on which side of the new circle the phone is
         }
         UIApplication.shared.endBackgroundTask(id)
+    }
+
+    private func startStream() {
+        if !streaming { pace = Pace(now: .now) }
+        streaming = true
+        stream.allowsBackgroundLocationUpdates = true
+        tune()
+        stream.startUpdatingLocation()
+        waitForRest()
+    }
+
+    private func stopStream() {
+        guard streaming else { return }
+        streaming = false
+        restTimer?.cancel()
+        stream.stopUpdatingLocation()
+        stream.allowsBackgroundLocationUpdates = false
+    }
+
+    /// In one place Wi-Fi and cell towers are enough, without satellites.
+    private func tune() {
+        let precise = active || pace.moving
+        stream.desiredAccuracy = precise ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyHundredMeters
+        // since iOS 16.4 an app with a distance filter is put to sleep in the background; `streamed` skips the extra points instead
+        stream.distanceFilter = kCLDistanceFilterNone
+    }
+
+    private func waitForRest() {
+        restTimer?.cancel()
+        restTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Pace.rest + 1))
+            guard !Task.isCancelled, let self, pace.settled(now: .now) else { return }
+            tune()
+            #if DEBUG
+            if !active { Journal.shared.add("resting") }
+            #endif
+        }
+    }
+
+    private func streamed(_ l: CLLocation) async {
+        guard streaming, active || l.timestamp.timeIntervalSince(streamedAt) >= 5 else { return }
+        streamedAt = l.timestamp
+        let p = Point(lat: l.coordinate.latitude, lon: l.coordinate.longitude, accuracy: l.horizontalAccuracy, capturedAt: l.timestamp)
+        let was = pace.moving
+        if pace.saw(p, now: .now) {
+            if !was { tune() }
+            waitForRest()
+        }
+        await send(l.coordinate, l.horizontalAccuracy, l.timestamp, "live")
     }
 
     /// True if the circle has moved.
@@ -213,7 +279,7 @@ struct Keychain: Vault {
 
     /// iOS has just woken the app: find out where the phone is now, not where it was.
     func refresh(_ why: String) async {
-        guard demo == nil, !active, always else { return }
+        guard demo == nil, !active, always else { return } // also with the stream: started in the background, it may stop after a few seconds
         let id = UIApplication.shared.beginBackgroundTask()
         let place = await withCheckedContinuation { c in
             asking.append(c)
@@ -252,6 +318,7 @@ extension LocationService: CLLocationManagerDelegate {
         let who = ObjectIdentifier(manager)
         Task { @MainActor in
             if who == ObjectIdentifier(once) { return answered(l) }
+            if who == ObjectIdentifier(stream) { return await streamed(l) }
             await send(l.coordinate, l.horizontalAccuracy, l.timestamp, "moved")
             await refresh("moved, now") // this one is often rough or a few minutes old
         }

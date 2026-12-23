@@ -3,7 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"crypto/subtle"
-	_ "embed"
+	"embed"
 	"net/http"
 	"strconv"
 	"time"
@@ -13,6 +13,9 @@ import (
 
 //go:embed admin.html
 var adminPage []byte
+
+//go:embed fonts
+var adminFonts embed.FS
 
 // adminRoutes exist only when ADMIN_PASSWORD is set. The page holds no data; everything behind /admin/api/ needs the password.
 func (s *Server) adminRoutes(m *http.ServeMux) {
@@ -26,9 +29,10 @@ func (s *Server) adminRoutes(m *http.ServeMux) {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
 		_, _ = w.Write(adminPage)
 	})
+	m.Handle("GET /admin/fonts/", http.StripPrefix("/admin/", http.FileServerFS(adminFonts)))
 	m.Handle("GET /admin", http.RedirectHandler("/admin/", http.StatusFound))
 	m.HandleFunc("GET /admin/api/config", s.admin(s.adminConfig))
 	m.HandleFunc("PUT /admin/api/config", s.admin(s.adminSave))

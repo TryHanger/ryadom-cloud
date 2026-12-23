@@ -1,113 +1,316 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Рядом: админка</title>
 <style>
-:root{color-scheme:light dark;--bg:#F5F2FF;--card:#fff;--soft:#E9E4FB;--ink:#1A1440;--muted:#5E577F;--line:#D9D2F0;--accent:#2B3FE0;--on:#fff;--bad:#C0202F}
-@media(prefers-color-scheme:dark){:root{--bg:#120E2B;--card:#1F1942;--soft:#30285E;--ink:#F3F0FF;--muted:#B0A8D6;--line:#3A3170;--accent:#9AA6FF;--on:#120E2B;--bad:#FF8D94}}
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",sans-serif;padding-bottom:110px}
-main,header,nav{max-width:1080px;margin:auto;padding:0 20px}
-header{padding-top:24px}h1{font-size:26px;margin:0}h2{font-size:20px;margin:34px 0 4px}h3{font-size:16px;margin:0 0 10px}
-p{margin:4px 0 14px;color:var(--muted);max-width:75ch}
-nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;margin-bottom:8px}
+@font-face{font-family:Geologica;src:url(fonts/geologica-cyrillic.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Geologica;src:url(fonts/geologica-latin.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212}
+:root{color-scheme:light dark;--page:#fff;--side:#F5F2FF;--field:#fff;--soft:#E9E4FB;--ink:#1A1440;--muted:#5E577F;--line:#E2DCF5;--edge:#8E86B4;--accent:#2B3FE0;--on:#fff;--live:#0E7A55;--bad:#C0202F;--pop:#FFE14A;--road:#FFEE94;--thread:#2B3FE0;--app:#F5F2FF;--appcard:#fff;--display:Geologica,"Segoe UI",system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--page:#17122F;--side:#120E2B;--field:#1F1942;--soft:#30285E;--ink:#F3F0FF;--muted:#B0A8D6;--line:#3A3170;--edge:#7F75B8;--accent:#9AA6FF;--on:#120E2B;--live:#5FD3A2;--bad:#FF8D94;--pop:#33289A;--road:#4338B0;--thread:#FFE14A;--app:#120E2B;--appcard:#1F1942}}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+body{background:var(--page);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
-button{border:0;border-radius:12px;padding:10px 15px;background:var(--soft);cursor:pointer;min-height:44px}
-button:hover{filter:brightness(.96)}button:disabled{opacity:.5;cursor:default}
-button[aria-current=true],button.main{background:var(--accent);color:var(--on);font-weight:600}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.card{background:var(--card);border-radius:18px;padding:18px;margin:12px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px}.two .card,.grid .card{margin:0}
-label{display:block;font-size:14px;color:var(--muted)}
-input:not([type=checkbox]),select,textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px;min-height:44px}
-textarea{resize:vertical;min-height:70px}input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);vertical-align:-4px;margin:0 8px 0 0}
-label.tick{color:var(--ink);font-size:16px;padding:8px 0}
-.num b{display:block;font-size:30px;line-height:1.2}.num span{color:var(--muted);font-size:14px}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--muted);font-size:14px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-.step{display:grid;grid-template-columns:minmax(130px,230px) 1fr 120px;gap:12px;align-items:center;padding:5px 0}.step i{display:block;height:18px;background:var(--accent);border-radius:0 4px 4px 0;min-width:2px}.step b{font-variant-numeric:tabular-nums}.step small{color:var(--muted)}
-svg{display:block;width:100%;height:150px}svg rect.b{fill:var(--accent)}svg g:hover rect.b{opacity:.7}svg line{stroke:var(--line)}
-.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
-#bar{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
-.bad{color:var(--bad)}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#login{max-width:380px;margin:12vh auto;padding:0 20px}
+h1{font:600 28px/1.15 var(--display);letter-spacing:-.03em}
+h2{font:600 18px/1.25 var(--display);letter-spacing:-.02em;margin-bottom:14px}
+.hint{color:var(--muted);max-width:68ch}h2+p.hint{margin:-8px 0 14px}#view>.head+section{margin-top:26px}.bad{color:var(--bad)}
+
+/* controls */
+.btn{border:0;border-radius:10px;padding:0 16px;min-height:40px;background:var(--soft);cursor:pointer;white-space:nowrap}
+.btn:hover{background:color-mix(in srgb,var(--soft),var(--ink) 8%)}
+.btn.main{background:var(--accent);color:var(--on);font-weight:600}.btn.main:hover{background:color-mix(in srgb,var(--accent),var(--ink) 18%)}
+.btn.plain{background:none;color:var(--accent);padding:0 6px}.btn.plain:hover{text-decoration:underline}
+.btn:disabled{opacity:.5;cursor:default}
+.in{display:block;width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--field)}
+textarea.in{resize:vertical;min-height:66px}
+.in[aria-invalid=true]{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.unit{position:relative;display:block}.unit .in{padding-right:44px;font-variant-numeric:tabular-nums}.unit em{position:absolute;right:12px;top:9px;font-style:normal;color:var(--muted);pointer-events:none}
+.field{display:block}.field>span:first-child{display:block;margin-bottom:5px;color:var(--muted);font-size:14px}
+.switch{appearance:none;width:40px;height:24px;border-radius:12px;background:var(--edge);position:relative;cursor:pointer;flex:none;vertical-align:middle;transition:background .15s}
+.switch::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--page);transition:translate .15s}
+.switch:checked{background:var(--accent)}.switch:checked::after{translate:16px 0}
+input[type=radio]{width:20px;height:20px;accent-color:var(--accent);cursor:pointer;vertical-align:middle}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;border-radius:8px;padding:0 12px;min-height:34px;cursor:pointer;color:var(--muted);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--page);color:var(--ink);font-weight:600}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* page */
+#app{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:100vh}
+#side{background:var(--side);padding:26px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+#side strong{display:block;font:600 21px/1 var(--display);letter-spacing:-.03em;padding:0 12px 24px}
+#side a{display:flex;align-items:center;justify-content:space-between;min-height:40px;padding:0 12px;border-radius:10px;color:inherit;text-decoration:none}
+#side a:hover{background:var(--soft)}
+#side a[aria-current]{background:var(--ink);color:var(--side);font-weight:600}
+#side a.edited::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}#side a.edited[aria-current]::after{background:var(--pop)}
+#side hr{border:0;height:18px}
+#body{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+#view{padding:30px 36px 110px;max-width:1180px;min-width:0}
+#view>section{margin-top:38px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;min-height:40px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px;align-items:end}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:9px 16px 9px 0;border-bottom:1px solid var(--line)}
+th{font-weight:400;color:var(--muted);font-size:14px;vertical-align:bottom}tr>:last-child{padding-right:0}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.sub td{border-bottom:0;padding-bottom:0}.save{display:block;font-size:13px;color:var(--muted);margin-top:3px;min-height:19px}
+.edit td .in{min-width:128px}.edit th{white-space:nowrap}.form.two{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+
+/* save bar */
+#bar{position:fixed;left:216px;right:0;bottom:0;background:var(--ink);color:var(--page);padding:12px 36px;display:flex;gap:10px;align-items:center;z-index:5}
+#msg{flex:1}#bar .btn.plain{color:inherit}#bar .main{background:var(--pop);color:#1A1440}#bar .main:hover{background:var(--road)}
+@media(prefers-color-scheme:dark){#bar{background:var(--soft);color:var(--ink)}#bar .main,#bar .main:hover{background:#FFE14A}}
+#toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:var(--ink);color:var(--page);padding:11px 18px;border-radius:12px;z-index:6;max-width:90vw}
+
+/* statistics */
+.figures{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:20px;margin-top:26px}
+.figures b{display:block;font:600 38px/1.1 var(--display);letter-spacing:-.04em}.figures span{color:var(--muted)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:38px 48px;margin-top:38px}
+.step{display:grid;grid-template-columns:190px minmax(60px,1fr) 44px 48px;gap:12px;align-items:center;min-height:32px}
+.step i{display:block;height:16px;background:var(--accent);border-radius:0 4px 4px 0}
+.step b,.step span:last-child{text-align:right;font-variant-numeric:tabular-nums}.step span:last-child{color:var(--muted)}
+.plot{height:150px;display:flex;align-items:flex-end;border-bottom:1px solid var(--edge);border-top:1px dashed var(--line);position:relative}
+.plot div{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;padding:0 1px;min-width:0}
+.plot div:hover{background:var(--soft)}
+.plot i{display:block;width:100%;max-width:22px;background:var(--accent);border-radius:4px 4px 0 0}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:5px}
+.top{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#tip{position:fixed;background:var(--ink);color:var(--page);padding:6px 10px;border-radius:8px;font-size:13px;pointer-events:none;z-index:9;translate:-50% -130%;white-space:nowrap}
+summary{cursor:pointer;color:var(--accent);min-height:32px}
+
+/* occasions */
+.split{display:grid;grid-template-columns:minmax(230px,280px) minmax(0,1fr);gap:32px;align-items:start}
+.list{list-style:none;padding:0}
+.list li{display:flex;align-items:center;gap:8px;border-radius:10px;padding-right:8px}
+.list li:hover,.list li.on{background:var(--soft)}
+.list button{flex:1;border:0;background:none;text-align:left;padding:8px 12px;min-height:44px;cursor:pointer;border-radius:10px}.list li.on button{font-weight:600}
+.list small{display:block;color:var(--muted);font-weight:400}
+.stack{display:grid;gap:16px}
+
+/* the purchase screen as people see it */
+#side2{width:372px;padding:26px 26px 110px;background:var(--side);min-height:100vh;position:sticky;top:0;max-height:100vh;overflow:auto}
+#ctl{margin-bottom:16px}#ctl .seg button{padding:0 10px}#ctl select{width:auto;padding:4px 8px}
+#note{margin-bottom:12px;font-size:14px}
+.phone{width:320px;border-radius:40px;overflow:hidden;background:var(--app);border:7px solid #1A1440;font-size:13.5px;line-height:1.32}
+@media(prefers-color-scheme:dark){.phone{border-color:#4A3F8A}}
+.phone svg.map{display:block;width:100%;height:96px;background:var(--pop)}
+.phone .in-app{padding:14px 15px 16px;display:grid;gap:12px}
+.phone h3{font:600 23px/1.12 var(--display);letter-spacing:-.035em;text-align:center;text-wrap:balance;overflow-wrap:anywhere}
+.phone .txt{text-align:center;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
+.phone ul{list-style:none;padding:0;display:grid;gap:6px}.phone li{display:flex;gap:9px;align-items:center}.phone li span{flex:1}
+.phone li::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);margin:0 5px}
+.phone li b{color:var(--live)}.phone li em{font-style:normal;font-weight:600;font-size:12px;background:var(--soft);border-radius:10px;padding:1px 8px}
+.plan{border:0;width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:var(--appcard);border-radius:18px;padding:7px 13px;min-height:52px;cursor:pointer}
+.plan+.plan{margin-top:7px}.plan small{display:block;font-size:11.5px;color:var(--muted)}.plan small.tiny{font-size:9px}
+.plan b{font-weight:600}.plan .sum{text-align:right;white-space:nowrap}.plan .sum b{font:600 17px/1.2 var(--display);letter-spacing:-.03em}
+.plan mark{background:#FFE14A;color:#1A1440;border-radius:9px;padding:1px 6px;font-size:11.5px;font-weight:700;margin-left:5px;white-space:nowrap}
+.plan[aria-pressed=true]{background:var(--accent);color:var(--on)}.plan[aria-pressed=true] small{color:inherit;opacity:.88}
+.buy{background:var(--accent);color:var(--on);border-radius:24px;min-height:46px;display:grid;place-items:center;font-weight:600;font-size:15px}
+
+#login{max-width:340px;margin:18vh auto;padding:0 20px;display:grid;gap:16px}
+
+@media(max-width:1240px){#body{display:block}#side2{position:static;width:auto;min-height:0;max-height:none}.phone{margin:auto}#ctl{justify-content:center}#note{text-align:center;max-width:none}#body.pv #view{padding-bottom:36px}}
+@media(max-width:760px){#app{display:block}#side{position:static;height:auto;padding:14px 12px 8px}#side strong{padding-bottom:10px}#side nav{display:flex;overflow-x:auto;gap:4px}#side a{flex:none;gap:8px}#side hr{display:none}
+#view{padding:20px 16px 110px}#bar{left:0;padding:10px 16px;flex-wrap:wrap}#msg{flex-basis:100%}.split{grid-template-columns:minmax(0,1fr)}.figures{grid-template-columns:1fr 1fr}.step{grid-template-columns:120px minmax(30px,1fr) 34px 44px;gap:8px;padding:3px 0}#side2{padding-inline:16px}.phone{max-width:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<form id="login"><h1>Админка «Рядом»</h1><p>Пароль лежит в файле server/.env, строка ADMIN_PASSWORD.</p><label>Пароль<input id="pw" type="password" autocomplete="current-password" required></label><p id="lerr" class="bad" role="alert"></p><button class="main">Войти</button></form>
-<div id="app" hidden><header><h1>Админка «Рядом»</h1></header><nav id="tabs"></nav><main id="view"></main></div>
-<div id="bar" hidden><span id="msg" role="status"></span><button id="undo">Отменить правки</button><button id="save" class="main">Сохранить для всех</button></div>
+<form id="login"><h1>Админка «Рядом»</h1><label class="field"><span>Пароль</span><input id="pw" class="in" type="password" autocomplete="current-password" required aria-describedby="lerr"></label><p id="lerr" class="bad" role="alert" hidden></p><button class="btn main">Войти</button><p class="hint">Пароль лежит в файле server/.env, строка ADMIN_PASSWORD.</p></form>
+<div id="app" hidden><aside id="side"><strong>Рядом</strong><nav id="tabs" aria-label="Разделы"></nav></aside>
+<div id="body"><main id="view"></main><aside id="side2" aria-label="Как экран покупки выглядит в приложении" hidden><div id="ctl" class="row"></div><p id="note" class="hint" hidden></p><div id="phone" class="phone"></div></aside></div></div>
+<div id="bar" hidden><span id="msg" role="status"></span><button id="undo" class="btn plain">Отменить правки</button><button id="save" class="btn main">Сохранить для всех</button></div>
+<div id="toast" role="status" hidden></div><div id="tip" hidden></div>
 <script>
 const $=id=>document.getElementById(id)
-function h(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null));return e}
-let pw=sessionStorage.pw||'',cfg,saved,version=0,versions=[],test=false,tab='stats',days=30,drawing=0
+function h(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(v==null)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
+let pw=sessionStorage.pw||'',cfg,saved,version=0,versions=[],test=false,days=30,drawing=0,occasion='onboarding',toastTimer
+const pv={ru:true,cur:'',timer:true,variant:0,plan:null}
+
+/* server */
 async function api(method,path,body){
-  const r=await fetch('/admin/api/'+path,{method,headers:{Authorization:'Bearer '+pw},body:body&&JSON.stringify(body)})
+  let r
+  try{r=await fetch('/admin/api/'+path,{method,headers:{Authorization:'Bearer '+pw},body:body&&JSON.stringify(body)})}catch{throw Error('Сервер не отвечает. Проверьте, что Docker запущен')}
   const j=await r.json().catch(()=>({}))
   if(r.status===401){sessionStorage.removeItem('pw');$('app').hidden=$('bar').hidden=true;$('login').hidden=false;throw Error('Неверный пароль')}
   if(!r.ok)throw Error({too_many_requests:'Слишком много попыток, подождите минуту',bad_input:'Проверьте, что все поля заполнены правильно'}[j.error]||j.error||'Сервер не ответил');return j}
-function take(j){cfg=j.config;saved=JSON.stringify(cfg);version=j.version;versions=j.versions;test=j.test}
-$('login').onsubmit=async e=>{e.preventDefault();pw=$('pw').value;$('lerr').textContent='';await open()}
-async function open(){try{take(await api('GET','config'));sessionStorage.pw=pw;$('login').hidden=true;$('app').hidden=false;$('pw').value='';draw()}catch(e){$('lerr').textContent=e.message}}
+function take(j){cfg=j.config;cfg.regions||={};cfg.rules.days||=[];saved=JSON.stringify(cfg);version=j.version;versions=j.versions;test=j.test;if(!cfg.prices[pv.cur])pv.cur=cfg.default_currency;pv.variant=0;pv.plan=null}
+$('login').onsubmit=async e=>{e.preventDefault();pw=$('pw').value;$('lerr').hidden=true;await open()}
+async function open(){try{const j=await api('GET','config');if(!cfg||!dirty())take(j);sessionStorage.pw=pw;$('login').hidden=true;$('app').hidden=false;$('pw').value='';draw()}catch(e){$('lerr').textContent=e.message;$('lerr').hidden=false}}
+
+/* what is changed and whether it can be saved */
+const PARTS={prices:['prices','plans','default_plan','offer_hours','regions','default_currency'],screens:['screens','rules'],features:['features','limits'],ab:['variants']}
 const dirty=()=>JSON.stringify(cfg)!==saved
-function check(m){$('bar').hidden=!dirty()&&!m;$('msg').textContent=m||'Есть несохранённые правки';$('msg').className='';$('save').hidden=$('undo').hidden=!dirty()}
-$('undo').onclick=()=>{cfg=JSON.parse(saved);draw()}
-$('save').onclick=async()=>{$('save').disabled=true;try{take(await api('PUT','config',{version,config:cfg}));draw();check('Сохранено. Приложение возьмёт новые значения при следующем открытии экрана');setTimeout(()=>dirty()||check(),4000)}catch(e){$('msg').textContent=e.message;$('msg').className='bad'}$('save').disabled=false}
+const edited=()=>{const old=JSON.parse(saved);return Object.keys(PARTS).filter(t=>PARTS[t].some(k=>JSON.stringify(cfg[k])!==JSON.stringify(old[k])))}
+const broken=x=>typeof x==='number'?Number.isNaN(x):x&&typeof x==='object'&&Object.values(x).some(broken)
+function changed(){const list=edited();$('bar').hidden=!dirty();$('msg').textContent='Не сохранено: '+list.map(t=>'«'+views[t][0]+'»').join(', ')
+  for(const a of $('tabs').querySelectorAll('a'))a.classList.toggle('edited',list.includes(a.hash.slice(1)));preview()}
+function say(t){clearTimeout(toastTimer);$('toast').textContent=t;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,5000)}
+$('undo').onclick=()=>{cfg=JSON.parse(saved);pv.variant=0;pv.plan=null;draw()}
+$('save').onclick=async()=>{const wrong=Object.keys(PARTS).find(t=>PARTS[t].some(k=>broken(cfg[k])))
+  if(wrong){$('msg').textContent='Есть пустое или неверное число в разделе «'+views[wrong][0]+'»';return}
+  $('save').disabled=true
+  try{take(await api('PUT','config',{version,config:cfg}));draw();say('Сохранено. Приложение возьмёт новые значения при следующем открытии экрана')}catch(e){$('msg').textContent='Не сохранено. '+e.message}
+  $('save').disabled=false}
 addEventListener('beforeunload',e=>{if(cfg&&dirty())e.preventDefault()})
 
+/* words */
 const T={app_open:'Открыли приложение',intro_done:'Прошли знакомство',signed_in:'Вошли в аккаунт',location_allowed:'Разрешили геолокацию',invite_shared:'Позвали друга',friend_added:'Появился первый друг',paywall_view:'Увидели экран покупки',paywall_buy:'Нажали «Купить»',purchased:'Купили'}
 const S={onboarding:'После знакомства',first_friend:'После первого друга',friend_limit:'Закончились приглашения',search:'Поиск по номеру',history:'Кнопка «История»',places:'Кнопка «Места»',alerts:'Кнопка «Уведомления»',groups:'Кнопка «Группы»',regular:'По дням активности',settings:'Раздел Premium в настройках',expired:'Подписка закончилась','':'Не указано'}
+const AUTO=['onboarding','first_friend','regular','expired']
 const P={week:'Неделя',year:'Год',life:'Навсегда'}
-const input=(name,o,k,opt={})=>h('label',{},name,h(opt.area?'textarea':'input',{type:opt.money||opt.num?'number':'text',step:opt.money?'0.01':'1',min:0,value:opt.money?o[k]/100:o[k],oninput:e=>{o[k]=opt.money?Math.round(+e.target.value*100):opt.num?Math.round(+e.target.value):e.target.value;check();opt.after&&opt.after()}}))
-const pick=(name,o,k,list,after)=>h('label',{},name,h('select',{onchange:e=>{o[k]=e.target.value;check();after&&after()}},Object.entries(list).map(([v,t])=>h('option',{value:v,selected:o[k]===v},t))))
-const tick=(name,on,set)=>h('label',{className:'tick'},h('input',{type:'checkbox',checked:on,onchange:e=>{set(e.target.checked);check()}}),name)
-const card=(...k)=>h('section',{className:'card'},...k)
-const off=(p,was)=>was>p?Math.floor((was-p)*100/was):0
-const table=(heads,rows)=>h('div',{className:'scroll'},h('table',{},h('thead',{},h('tr',{},heads.map((t,i)=>h('th',{className:i?'n':''},t)))),h('tbody',{},rows.map(r=>h('tr',{},r.map((c,i)=>h('td',{className:i?'n':''},c)))))))
+const CUR={KZT:'Тенге',USD:'Доллары'}
 const share=(a,b)=>b?Math.round(a/b*100)+'%':'–'
+const off=(p,was)=>was>p?Math.floor((was-p)*100/was):0
+const day=d=>new Date(d+'T00:00').toLocaleDateString('ru',{day:'numeric',month:'short'})
+const sign=c=>new Intl.NumberFormat('ru',{style:'currency',currency:c,currencyDisplay:'narrowSymbol'}).formatToParts(0).find(x=>x.type==='currency').value
+const money=(v,c,ru=true)=>Number.isFinite(v)?new Intl.NumberFormat(ru?'ru':'en-US',{style:'currency',currency:c,currencyDisplay:'narrowSymbol',minimumFractionDigits:v%100?2:0,maximumFractionDigits:2}).format(v/100):'…'
+const clone=x=>JSON.parse(JSON.stringify(x))
 
+/* fields */
+const field=(name,control)=>h('label',{className:'field'},h('span',{},name),control)
+function number(o,k,{unit='',cents=false,name,after}={}){
+  const show=()=>Number.isNaN(o[k])||o[k]==null?'':(cents?o[k]/100:o[k]).toLocaleString('ru',{maximumFractionDigits:2,minimumFractionDigits:cents&&o[k]%100?2:0})
+  const e=h('input',{className:'in',type:'text',inputMode:'decimal',value:show(),'aria-label':name,oninput(){const t=e.value.replace(/\s/g,'').replace(',','.'),ok=(cents?/^\d{1,9}(\.\d{1,2})?$/:/^\d{1,6}$/).test(t);o[k]=ok?Math.round(+t*(cents?100:1)):NaN;e.setAttribute('aria-invalid',!ok);changed();after?.()},onblur(){if(!Number.isNaN(o[k]))e.value=show()}})
+  if(Number.isNaN(o[k])||o[k]==null)e.setAttribute('aria-invalid','true')
+  return h('span',{className:'unit'},e,h('em',{},unit))}
+const text=(o,k,max,{area,name,after}={})=>h(area?'textarea':'input',{className:'in',value:o[k],maxLength:max,'aria-label':name,oninput(e){o[k]=e.target.value;changed();after?.()}})
+const pick=(o,k,list,{name,after}={})=>h('select',{className:'in','aria-label':name,onchange(e){o[k]=e.target.value;changed();after?.()}},Object.entries(list).map(([v,t])=>h('option',{value:v,selected:o[k]===v},t)))
+const toggle=(on,name,set)=>h('input',{type:'checkbox',className:'switch',role:'switch',checked:on,'aria-label':name,onchange(e){set(e.target.checked);changed()}})
+const seg=(list,now,set,label)=>h('div',{className:'seg',role:'group','aria-label':label},list.map(([v,t])=>h('button',{type:'button','aria-pressed':String(v===now),onclick:()=>set(v)},t)))
+const part=(title,...k)=>h('section',{},title&&h('h2',{},title),...k)
+const hint=t=>h('p',{className:'hint'},t)
+const head=(title,...k)=>h('div',{className:'head'},h('h1',{},title),...k)
+const table=(heads,rows,cls='')=>h('div',{className:'scroll'},h('table',{className:cls},h('thead',{},h('tr',{},heads.map((t,i)=>h('th',{className:i&&!cls?'n':''},t)))),h('tbody',{},rows.map(r=>h('tr',{},r.map((c,i)=>h('td',{className:i&&!cls?'n':''},c)))))))
+
+let countries
+function allCountries(){if(countries)return countries
+  const names=new Intl.DisplayNames(['ru'],{type:'region',fallback:'none'}),skip=['EU','EZ','UN','QO','ZZ','XA','XB'],A=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],out=[]
+  for(const a of A)for(const b of A){const c=a+b;let n;try{n=names.of(c)}catch{}
+    if(n&&!skip.includes(c)&&Intl.getCanonicalLocales('und-'+c)[0]==='und-'+c)out.push([c,n])}
+  return countries=out.sort((a,b)=>a[1].localeCompare(b[1],'ru'))}
+
+/* sections: name, content, has the phone beside it */
 const views={
  stats:['Статистика',async()=>{
-  const s=await api('GET','stats?days='+days),first=s.funnel[0].people
-  const chart=(title,key)=>{const max=Math.max(1,...s.daily.map(d=>d[key])),w=600/s.daily.length,ns='http://www.w3.org/2000/svg',v=document.createElementNS(ns,'svg')
-   v.setAttribute('viewBox','0 0 600 150');v.setAttribute('preserveAspectRatio','none');v.setAttribute('role','img');v.setAttribute('aria-label',title+', числа есть в таблице ниже')
-   const add=(p,t,a)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e}
-   add(v,'line',{x1:0,x2:600,y1:149.5,y2:149.5})
-   s.daily.forEach((d,i)=>{const g=add(v,'g',{}),y=d[key]/max*140;add(g,'rect',{x:i*w,y:0,width:w,height:150,fill:'transparent'});add(g,'rect',{class:'b',x:i*w+1,y:149-y,width:Math.max(1,Math.min(w-2,24)),height:y});add(g,'title',{}).textContent=d.day+': '+d[key]})
-   return card(h('h3',{},title+', больше всего за день: '+Math.max(...s.daily.map(d=>d[key]))),v,h('div',{className:'axis'},h('span',{},s.daily[0].day),h('span',{},s.daily.at(-1).day)))}
-  const num=(n,t)=>h('div',{className:'card num'},h('b',{},String(n)),h('span',{},t))
-  const pay=(name,rows,names)=>card(h('h3',{},name),rows.length?table(['','Показов','Людей','Закрытий','Нажали «Купить»','Купили','Доля покупок'],rows.map(r=>[names(r.key),r.views,r.people,r.closes,r.taps,r.purchases,share(r.purchases,r.people)])):h('p',{},'Показов ещё не было.'))
-  return[h('div',{className:'row'},[7,30,90].map(d=>h('button',{'aria-current':String(d===days),onclick:()=>{days=d;draw()}},d+' дней'))),
-   h('div',{className:'grid'},num(s.totals.users,'аккаунтов всего'),num(s.totals.with_friends,'с хотя бы одним другом'),num(s.totals.premium,'с Premium сейчас'),num(first,'новых установок за '+days+' дней')),
-   card(h('h3',{},'Воронка новых людей'),h('p',{},'Кто впервые открыл приложение за этот срок и до какого шага дошёл. Процент считается от всех открывших.'),s.funnel.map(f=>h('div',{className:'step'},h('span',{},T[f.name]),h('i',{style:'width:'+(first?Math.min(100,f.people/first*100):0)+'%'}),h('span',{},h('b',{},String(f.people)),' ',h('small',{},share(f.people,first)))))),
-   h('div',{className:'two'},chart('Новые установки','new'),chart('Активные люди','active')),
-   card(h('h3',{},'Сколько людей возвращается'),table(['Через','Было людей','Вернулись','Доля'],s.retention.map(r=>[r.day+' дн.',r.people,r.returned,share(r.returned,r.people)]))),
-   pay('Экран покупки по месту показа',s.by_trigger,k=>S[k]||k),pay('Варианты A/B',s.by_variant,k=>k||'До входа'),
-   card(h('h3',{},'Какие тарифы покупают'),s.by_plan.length?table(['Тариф','Купили'],s.by_plan.map(r=>[P[r.key]||r.key,r.purchases])):h('p',{},'Покупок ещё не было.')),
-   card(h('details',{},h('summary',{},'По дням в таблице'),table(['День','Новые','Активные'],s.daily.slice().reverse().map(d=>[d.day,d.new,d.active]))))]}],
+  const s=await api('GET','stats?days='+days),first=s.funnel[0].people,d=s.daily
+  const chart=(title,key)=>{const max=Math.max(1,...d.map(x=>x[key]))
+   return h('section',{},h('h2',{},title+(d.length<days?', последние '+d.length+' дней':'')),h('div',{className:"top"},String(Math.max(...d.map(x=>x[key])))),
+    h('div',{className:'plot',role:'img','aria-label':title+'. Числа по дням есть в таблице внизу страницы',onmouseleave:()=>$('tip').hidden=true},d.map(x=>h('div',{onmouseenter(e){const b=e.currentTarget.getBoundingClientRect(),t=$('tip');t.textContent=day(x.day)+': '+x[key];t.hidden=false;t.style.left=Math.max(50,Math.min(innerWidth-50,b.left+b.width/2))+'px';t.style.top=b.bottom-x[key]/max*b.height+'px'}},h('i',{style:'height:'+x[key]/max*100+'%'})))),
+    h('div',{className:'axis'},h('span',{},day(d[0].day)),h('span',{},day(d.at(-1).day))))}
+  const num=(n,t)=>h('div',{},h('b',{},n.toLocaleString('ru')),h('span',{},t))
+  const pay=(title,rows,name)=>part(title,rows.length?table(['','Показы','Люди','Закрытия','Нажали «Купить»','Купили','Доля покупок'],rows.map(r=>[name(r.key),r.views,r.people,r.closes,r.taps,r.purchases,share(r.purchases,r.people)])):hint('За этот срок экран покупки никто не видел.'))
+  return[head('Статистика',seg([7,30,90].map(x=>[x,x+' дней']),days,x=>{days=x;draw()},'За какой срок')),
+   h('div',{className:'figures'},num(first,'новых за '+days+' дней'),num(s.totals.users,'аккаунтов всего'),num(s.totals.with_friends,'с друзьями'),num(s.totals.premium,'с Premium сейчас')),
+   part('Путь новых людей до покупки',s.funnel.map(f=>h('div',{className:'step'},h('span',{},T[f.name]),h('i',{style:'width:'+(first?Math.min(100,f.people/first*100):0)+'%'}),h('b',{},String(f.people)),h('span',{},share(f.people,first))))),
+   h('div',{className:'pair'},chart('Новые люди по дням','new'),chart('Активные люди по дням','active')),
+   pay('Экран покупки: откуда открыли',s.by_trigger,k=>S[k]||k),pay('Экран покупки: варианты A/B',s.by_variant,k=>k?'Вариант '+k:'До входа в аккаунт'),
+   h('div',{className:'pair'},
+    h('section',{},h('h2',{},'Возвращаются в приложение'),table(['Через','Людей было','Вернулись','Доля'],s.retention.map(r=>[r.day+' дн.',r.people,r.returned,share(r.returned,r.people)]))),
+    h('section',{},h('h2',{},'Какие тарифы покупают'),s.by_plan.length?table(['Тариф','Купили'],s.by_plan.map(r=>[P[r.key]||r.key||'Не указан',r.purchases])):hint('За этот срок покупок не было.'))),
+   part('',h('details',{},h('summary',{},'Числа по дням'),table(['День','Новые','Активные'],d.slice().reverse().map(x=>[day(x.day),x.new,x.active]))))]}],
+
  prices:['Цены',()=>{
-  const out=[h('p',{},'Проценты приложение считает само. Год сравнивается с 52 неделями по обычной цене, «Навсегда» — с ценой после таймера. Когда подключим оплату Apple, списывать деньги будет App Store по своим ценам: их нужно будет держать такими же.')]
-  for(const[cur,p]of Object.entries(cfg.prices)){const o=h('p',{}),re=()=>{o.textContent='Выгода: год '+off(p.year,p.week*52)+'%, навсегда '+off(p.life,p.life_regular)+'% (пока идёт таймер)'};re()
-   const f=(n,k)=>input(n,p,k,{money:1,after:re})
-   out.push(card(h('h3',{},cur==='KZT'?'Тенге, KZT':cur==='USD'?'Доллары, USD':cur),h('div',{className:'grid'},f('Первая неделя','week_first'),f('Каждая следующая неделя','week'),f('Год','year'),f('Навсегда, пока идёт таймер','life'),f('Навсегда после таймера','life_regular')),o))}
-  out.push(card(h('h3',{},'Таймер и тарифы'),h('div',{className:'grid'},input('Таймер на «Навсегда», часов (0 — выключен)',cfg,'offer_hours',{num:1}),pick('Выбран сразу',cfg,'default_plan',P)),h('p',{},'Таймер у каждого человека свой, начинается с первого входа и не сбрасывается. После него цена действительно становится выше.'),Object.keys(P).map(id=>tick('Показывать «'+P[id]+'»',cfg.plans.includes(id),on=>cfg.plans=on?Object.keys({year:1,life:1,week:1}).filter(x=>x===id||cfg.plans.includes(x)):cfg.plans.filter(x=>x!==id)))))
-  const regions=h('textarea',{value:Object.entries(cfg.regions).map(x=>x.join(' ')).join('\n'),oninput:e=>{cfg.regions=Object.fromEntries(e.target.value.split('\n').map(l=>l.trim().toUpperCase().split(/\s+/)).filter(x=>x.length===2));check()}})
-  out.push(card(h('h3',{},'Валюта по стране'),h('div',{className:'grid'},h('label',{},'Страна и валюта, по одной в строке',regions),pick('Для остальных стран',cfg,'default_currency',Object.fromEntries(Object.keys(cfg.prices).map(k=>[k,k]))))))
-  return out}],
- shows:['Показы и тексты',()=>[
-  card(h('h3',{},'Как часто показывать самим'),h('div',{className:'grid'},input('Пауза между показами, часов',cfg.rules,'pause_hours',{num:1}),input('После скольких отказов подряд — длинная пауза',cfg.rules,'refusals',{num:1}),input('Длинная пауза, дней',cfg.rules,'long_pause_days',{num:1}),h('label',{},'Дни активности',h('input',{value:cfg.rules.days.join(', '),oninput:e=>{cfg.rules.days=e.target.value.split(/[^0-9]+/).filter(Boolean).map(Number);check()}}))),h('p',{},'Подписчикам не показываем никогда. Повторно предлагаем только тем, у кого уже есть друг. Когда человек сам нажал платную функцию, экран открывается сразу.')),
-  h('p',{},'В текстах {free} и {premium} заменятся на число друзей из лимитов.'),
-  ...cfg.screens.map(s=>card(h('h3',{},S[s.trigger]),tick('Включён',s.on,v=>s.on=v),h('div',{className:'grid'},input('Заголовок',s,'title_ru'),input('Заголовок на английском',s,'title_en'),input('Текст',s,'text_ru',{area:1}),input('Текст на английском',s,'text_en',{area:1}),pick('Первой в списке',s,'feature',Object.fromEntries(cfg.features.map(f=>[f.key,f.ru]))))))]],
- features:['Функции и лимиты',()=>[
-  card(h('h3',{},'Лимиты'),h('div',{className:'grid'},input('Друзей по приглашению бесплатно',cfg.limits,'free_invites',{num:1}),input('С Premium',cfg.limits,'premium_invites',{num:1}),input('Всего друзей на карте, не больше',cfg.limits,'max_friends',{num:1}))),
-  h('p',{},'«Скоро» показывает пометку рядом с функцией. Перед публикацией в App Store всё, что не готово, нужно скрыть: Apple не пропускает рекламу того, чего нет.'),
-  ...cfg.features.map(f=>card(h('h3',{},f.ru),h('div',{className:'grid'},input('Название',f,'ru'),input('На английском',f,'en'),pick('Состояние',f,'status',{on:'Работает',soon:'Скоро',hidden:'Скрыта'})),tick('В списке на экране покупки',f.listed,v=>f.listed=v)))]],
- tests:['A/B-тест',()=>[h('p',{},'Каждый человек всегда видит один и тот же вариант. Пустые поля — как у всех. Заголовок действует после знакомства и в разделе Premium. Не меняйте доли во время теста: люди перейдут в другой вариант и сравнение испортится.'),
-  ...cfg.variants.map((v,i)=>card(h('h3',{},'Вариант '+v.key),h('div',{className:'grid'},input('Доля',v,'weight',{num:1}),input('Заголовок',v,'title_ru'),input('Заголовок на английском',v,'title_en'),pick('Тариф выбран сразу',v,'default_plan',{'':'Как у всех',...P})),cfg.variants.length>1?h('button',{onclick:()=>{cfg.variants.splice(i,1);draw()}},'Убрать вариант'):null)),
-  cfg.variants.length<4?h('button',{onclick:()=>{const key=['A','B','C','D'].find(k=>!cfg.variants.some(v=>v.key===k));cfg.variants.push({key,weight:100,title_en:'',title_ru:'',default_plan:''});draw()}},'Добавить вариант'):null]],
- history:['Прошлые версии',()=>[h('p',{},'Каждое сохранение остаётся здесь. Откройте старую версию, проверьте и сохраните, чтобы вернуть её.'),card(versions.length?table(['Когда',''],versions.map((v,i)=>[new Date(v.at).toLocaleString('ru'),i?h('button',{onclick:async()=>{cfg=await api('GET','versions/'+v.version);tab='prices';draw()}},'Открыть'):'сейчас'])):h('p',{},'Пока работают начальные настройки.'))]],
- people:['Проверка',async()=>{const list=(await api('GET','testers')).users,go=(u,d)=>async()=>{await api('POST','testers/'+u.id,{do:d});draw()}
-  return[h('p',{},'Только в тестовом режиме. Переключайте подписку на своём аккаунте и смотрите экраны на телефоне: сверните приложение и откройте снова.'),card(table(['Имя','Друзей','Premium',''],list.map(u=>[(u.name||'Без имени')+' · '+u.id.slice(0,4),u.friends,u.premium?'есть':'нет',h('div',{className:'row'},h('button',{onclick:go(u,u.premium?'free':'premium')},u.premium?'Снять':'Дать'),h('button',{onclick:go(u,'expired')},'Как будто закончилась'),h('button',{onclick:go(u,'offer')},'Таймер заново'))])))]}],
+  const curs=Object.keys(cfg.prices),saves=[],re=()=>saves.forEach(f=>f())
+  const cell=(k,save)=>curs.map(c=>{const p=cfg.prices[c],s=h('span',{className:'save'});if(save)saves.push(()=>{const v=save(p);s.textContent=v?'выгода '+v+'%':'без выгоды'});return h('td',{},number(p,k,{cents:true,unit:sign(c),name:k_names[k]+', '+(CUR[c]||c),after:re}),save&&s)})
+  const k_names={week_first:'Первая неделя',week:'Каждая следующая неделя',year:'Год',life:'Навсегда, пока идёт таймер',life_regular:'Навсегда после таймера'}
+  const line=(id,k,save)=>h('tr',{},h('td',{},k_names[k]),cell(k,save),
+   h('td',{},id&&toggle(cfg.plans.includes(id),'Показывать «'+P[id]+'»',on=>{cfg.plans=Object.keys(P).filter(x=>x===id?on:cfg.plans.includes(x));if(!cfg.plans.includes(cfg.default_plan)&&cfg.plans.length)cfg.default_plan=cfg.plans[0];pv.plan=null;draw()})),
+   h('td',{},id&&h('input',{type:'radio',name:'plan',checked:cfg.default_plan===id,disabled:!cfg.plans.includes(id),'aria-label':'«'+P[id]+'» выбран сразу',onchange(){cfg.default_plan=id;pv.plan=null;changed()}})))
+  const t=h('div',{className:'scroll'},h('table',{className:'edit'},h('thead',{},h('tr',{},h('th',{},'Тариф'),curs.map(c=>h('th',{},CUR[c]||c)),h('th',{},'Показывать'),h('th',{},'Выбран сразу'))),
+   h('tbody',{},line('week','week_first'),line('','week'),line('year','year',p=>off(p.year,p.week*52)),line('life','life',p=>off(p.life,p.life_regular)),line('','life_regular'))))
+  re()
+  const rows=Object.entries(cfg.regions).map(([c,cur])=>({c,cur})),box=h('div',{className:'stack',style:'max-width:560px'}),curList=Object.fromEntries(curs.map(c=>[c,CUR[c]||c]))
+  const keep=()=>{cfg.regions=Object.fromEntries(rows.filter(r=>r.c).map(r=>[r.c,r.cur]).sort((a,b)=>a[0]<b[0]?-1:1));changed()}
+  const list=()=>box.replaceChildren(...rows.map((r,i)=>{const used=rows.map(x=>x.c);return h('div',{className:'row',style:'flex-wrap:nowrap'},
+    h('select',{className:'in','aria-label':'Страна',onchange(e){r.c=e.target.value;keep();list()}},h('option',{value:''},'Выберите страну'),!r.c||allCountries().some(x=>x[0]===r.c)?null:h('option',{value:r.c,selected:true},r.c),allCountries().filter(x=>x[0]===r.c||!used.includes(x[0])).map(([c,n])=>h('option',{value:c,selected:c===r.c},n))),
+    h('select',{className:'in','aria-label':'Валюта',style:'max-width:150px',onchange(e){r.cur=e.target.value;keep()}},curs.map(c=>h('option',{value:c,selected:c===r.cur},curList[c]))),
+    h('button',{type:'button',className:'btn plain',onclick(){rows.splice(i,1);keep();list()}},'Убрать'))}),
+   h('div',{className:'row',style:'flex-wrap:nowrap'},h('span',{style:'flex:1;padding-left:13px'},'Все остальные страны'),h('span',{style:'width:150px;flex:none'},pick(cfg,'default_currency',curList,{name:'Валюта для остальных стран'})),h('span',{style:'visibility:hidden'},h('span',{className:'btn plain'},'Убрать'))),
+   h('div',{},h('button',{type:'button',className:'btn',onclick(){rows.push({c:'',cur:curs[0]});list()}},'Добавить страну')))
+  list()
+  return[head('Цены'),part('',t),
+   part('Таймер на «Навсегда»',h('div',{className:'form'},field('Сколько идёт (0, если не нужен)',number(cfg,'offer_hours',{unit:'ч'}))),h('p',{className:'hint',style:'margin-top:10px'},'У каждого человека свой, начинается с первого показа цен и не сбрасывается. Потом цена действительно растёт.')),
+   part('Валюта по странам',box),
+   part('',hint('Когда подключим оплату Apple, деньги будет списывать App Store по своим ценам. Их нужно будет держать такими же.'))]},1],
+
+ screens:['Экран покупки',()=>{
+  const s=cfg.screens.find(x=>x.trigger===occasion)||cfg.screens[0];occasion=s.trigger
+  const gone=x=>x.trigger!=='settings'&&cfg.features.find(f=>f.key===x.feature)?.status==='hidden'
+  const list=h('ul',{className:'list'},cfg.screens.map(x=>h('li',{className:x===s?'on':''},h('button',{type:'button','aria-current':x===s?'true':null,onclick(){occasion=x.trigger;pv.plan=null;draw()}},S[x.trigger]||x.trigger,gone(x)?h('small',{},'Не виден: функция скрыта'):null),toggle(x.on,'Включить «'+(S[x.trigger]||x.trigger)+'»',v=>x.on=v))))
+  const ab=['onboarding','settings'].includes(s.trigger)&&cfg.variants.filter(v=>v.title_ru||v.title_en).map(v=>v.key)
+  const r=cfg.rules
+  return[head('Экран покупки'),
+   part('Когда открывается и что написано',h('div',{className:'split'},list,h('div',{className:'stack'},
+     field('Заголовок',text(s,'title_ru',80)),field('Текст',text(s,'text_ru',160,{area:1})),field('Заголовок на английском',text(s,'title_en',80)),field('Текст на английском',text(s,'text_en',160,{area:1})),
+     field('Какая функция первая в списке',pick(s,'feature',Object.fromEntries(cfg.features.map(f=>[f.key,filled(f.ru)])),{after:()=>draw()})),
+     ab.length?hint('Заголовок здесь заменяет A/B-тест, вариант '+ab.join(', ')+'.'):null,
+     hint('{free} и {premium} превращаются в число друзей из лимитов.')))),
+   part('Как часто показывать самим',h('div',{className:'form'},field('Пауза между показами',number(r,'pause_hours',{unit:'ч'})),field('Отказов подряд до длинной паузы',number(r,'refusals')),field('Длинная пауза',number(r,'long_pause_days',{unit:'дн.'})),
+     field('В какие дни активности',h('input',{className:'in',value:r.days.join(', '),oninput(e){r.days=e.target.value.split(/[^0-9]+/).filter(Boolean).map(Number);changed()}}))),
+    h('p',{className:'hint',style:'margin-top:10px'},'С Premium экран сам не открывается. По дням активности его видят только те, у кого уже есть друг. Если человек сам нажал платную функцию, экран открывается сразу.'))]},1],
+
+ features:['Функции и лимиты',()=>{const l=cfg.limits
+  return[head('Функции и лимиты'),
+   part('Сколько друзей можно',h('div',{className:'form'},field('Приглашений бесплатно',number(l,'free_invites')),field('Приглашений с Premium',number(l,'premium_invites')),field('Всего друзей на карте, не больше',number(l,'max_friends')))),
+   part('Функции',hint('Перед публикацией в App Store скройте всё, что «Скоро»: Apple не пропускает рекламу того, чего нет.'),
+    table(['Название','На английском','Состояние','На экране покупки'],cfg.features.map(f=>[text(f,'ru',60,{name:'Название'}),text(f,'en',60,{name:'Название на английском'}),pick(f,'status',{on:'Работает',soon:'Скоро',hidden:'Скрыта'},{name:'Состояние: '+f.ru}),toggle(f.listed,'На экране покупки: '+f.ru,v=>f.listed=v)]),'edit'))]},1],
+
+ ab:['A/B-тест',()=>{
+  const sums=[],re=()=>{const all=cfg.variants.reduce((a,v)=>a+(v.weight||0),0);sums.forEach(f=>f(all))}
+  const out=cfg.variants.map((v,i)=>{const pct=h('span',{className:'hint'});sums.push(all=>pct.textContent=share(v.weight||0,all)+' людей')
+   const plans={'':'Как у всех',...Object.fromEntries(Object.keys(P).filter(p=>cfg.plans.includes(p)||p===v.default_plan).map(p=>[p,P[p]+(cfg.plans.includes(p)?'':' (выключен)')]))}
+   return h('section',{onfocusin(){if(pv.variant!==i){pv.variant=i;pv.plan=null;preview()}}},h('div',{className:'head',style:'margin-bottom:12px;justify-content:flex-start'},h('h2',{style:'margin:0'},'Вариант '+v.key),pct,cfg.variants.length>1&&h('button',{type:'button',className:'btn plain',style:'margin-left:auto',onclick(){cfg.variants.splice(i,1);pv.variant=0;draw()}},'Убрать')),
+    h('div',{className:'form two'},field('Доля',number(v,'weight',{after:re})),field('Тариф выбран сразу',pick(v,'default_plan',plans,{after:()=>{pv.plan=null;preview()}})),field('Заголовок',text(v,'title_ru',80)),field('Заголовок на английском',text(v,'title_en',80))))})
+  re()
+  return[head('A/B-тест',cfg.variants.length<4&&h('button',{type:'button',className:'btn',onclick(){const key=['A','B','C','D'].find(k=>!cfg.variants.some(v=>v.key===k));cfg.variants.push({key,weight:100,title_en:'',title_ru:'',default_plan:''});pv.variant=cfg.variants.length-1;draw()}},'Добавить вариант')),
+   h('p',{className:'hint',style:'margin-top:10px'},'Человек всегда видит один и тот же вариант. Пустой заголовок значит «как у всех». Заголовок работает после знакомства и в разделе Premium. Не меняйте доли во время теста: люди перейдут в другой вариант, и сравнение испортится.'),...out]},1],
+
+ versions:['Прошлые версии',()=>[head('Прошлые версии'),part('',versions.length?h('div',{style:'max-width:560px'},table(['Сохранено',''],versions.map((v,i)=>[new Date(v.at).toLocaleString('ru',{dateStyle:'long',timeStyle:'short'}),i?h('button',{type:'button',className:'btn',async onclick(){
+    if(dirty()&&!confirm('Несохранённые правки пропадут. Открыть старую версию?'))return
+    try{const old=await api('GET','versions/'+v.version);old.regions||={};old.rules.days||=[];cfg=old;pv.variant=0;pv.plan=null
+     if(!cfg.prices[pv.cur])pv.cur=cfg.default_currency
+     const list=edited();if(list.length){go(list[0]);say('Старая версия открыта. Проверьте и сохраните, чтобы вернуть её')}else{draw();say('Эта версия не отличается от нынешней')}}catch(e){say(e.message)}}},'Открыть'):'Работает сейчас']))):hint('Пока работают начальные настройки. После первого сохранения версии появятся здесь.'))]],
+
+ people:['Проверка',async()=>{let list=(await api('GET','testers')).users;const box=h('div',{})
+  const go=(u,what,done)=>async()=>{try{list=(await api('POST','testers/'+u.id,{do:what})).users;fill();say((u.name||'Без имени')+': '+done)}catch(e){say(e.message)}}
+  const b=(t,f)=>h('button',{type:'button',className:'btn',onclick:f},t)
+  const fill=()=>box.replaceChildren(list.length?table(['Имя','Друзья','Premium','Что сделать'],list.map(u=>[h('span',{},u.name||'Без имени',' ',h('span',{className:'hint'},u.id.slice(0,4))),u.friends,u.premium?'Есть':'Нет',h('div',{className:'row'},u.premium?b('Снять Premium',go(u,'free','Premium снят')):b('Дать на 7 дней',go(u,'premium','Premium на 7 дней')),b('Закончить подписку',go(u,'expired','подписка закончилась')),b('Таймер заново',go(u,'offer','таймер начнётся заново')))]),'people'):hint('Аккаунтов пока нет.'))
+  fill();return[head('Проверка'),h('p',{className:'hint',style:'margin-top:10px'},'Меняет подписку на выбранном аккаунте, работает только в тестовом режиме. Потом сверните приложение на телефоне и откройте снова.'),part('',box)]}],
 }
-async function draw(){const me=++drawing
- $('tabs').replaceChildren(...Object.entries(views).filter(([k])=>k!=='people'||test).map(([k,v])=>h('button',{'aria-current':String(k===tab),onclick:()=>{tab=k;draw()}},v[0])))
- check();let k;try{k=await views[tab][1]()}catch(e){k=[h('p',{className:'bad',role:'alert'},e.message)]}
- if(me===drawing)$('view').replaceChildren(h('h2',{},views[tab][0]),...k.filter(Boolean))}
+const filled=t=>t.replaceAll('{free}',cfg.limits.free_invites).replaceAll('{premium}',cfg.limits.premium_invites)
+
+/* The same rules as Remote.show in remote.go and Paywall.swift */
+function preview(){
+  const tab=now();$('side2').hidden=!views[tab][2];$('body').classList.toggle('pv',!!views[tab][2]);if(!views[tab][2])return
+  const c=cfg,ru=pv.ru,cur=pv.cur,p=c.prices[cur],v=c.variants[pv.variant]||c.variants[0],L=(a,b)=>ru?a:b,m=x=>money(x,cur,ru)
+  const redo=f=>x=>{f(x);preview()}
+  $('ctl').replaceChildren(seg([[true,'Рус'],[false,'Eng']],ru,redo(x=>pv.ru=x),'Язык'),seg(Object.keys(c.prices).map(k=>[k,sign(k)]),cur,redo(x=>pv.cur=x),'Валюта'),
+   ...(c.offer_hours>0?[seg([[true,'Таймер идёт'],[false,'Вышел']],pv.timer,redo(x=>pv.timer=x),'Таймер')]:[]),
+   ...(c.variants.length>1?[seg(c.variants.map((x,i)=>[i,x.key]),pv.variant,redo(x=>{pv.variant=x;pv.plan=null}),'Вариант A/B')]:[]))
+  const hidden=k=>c.features.find(f=>f.key===k)?.status==='hidden',trigger=tab==='screens'?occasion:'settings',mine=c.screens.find(s=>s.trigger===trigger)
+  const seen=mine.on&&(trigger==='settings'||!hidden(mine.feature)),why=!seen&&tab==='screens'
+  $('note').hidden=!why;$('note').textContent=AUTO.includes(trigger)?'Сейчас этот экран не открывается.':trigger==='settings'?'Экран выключен: откроется без заголовка и текста.':'Сейчас вместо него откроется экран «'+S.settings+'».'
+  const title=['onboarding','settings'].includes(trigger)&&(ru?v.title_ru:v.title_en)||(ru?mine.title_ru:mine.title_en)
+  const visible=c.features.filter(f=>f.status!=='hidden'),list=[...visible.filter(f=>f.key===mine.feature),...visible.filter(f=>f.listed&&f.key!==mine.feature)]
+  const limited=pv.timer&&c.offer_hours>0&&p.life<p.life_regular,chosen=[pv.plan,v.default_plan,c.default_plan,c.plans[0]].find(x=>c.plans.includes(x))
+  const month=Math.floor((p.year+11)/12),h24=Math.floor(c.offer_hours/24),clock=String(c.offer_hours%24).padStart(2,'0')+':00:00'
+  const price={week:p.week_first,year:p.year,life:limited?p.life:p.life_regular},save={year:off(p.year,p.week*52),life:limited?off(p.life,p.life_regular):0},small=t=>h('small',{},t)
+  const plan=id=>h('button',{type:'button',className:'plan','aria-pressed':String(id===chosen),onclick(){pv.plan=id;preview()}},
+   h('span',{},h('b',{},L(P[id],{week:'Week',year:'Year',life:'Forever'}[id])),save[id]>0&&h('mark',{},L('Выгода ','Save ')+save[id]+'%'),id==='year'&&small(L('по сравнению с неделями','compared with weekly')),id==='life'&&limited&&small(h24?L('Осталось '+h24+' дн. '+clock,h24+' d '+clock+' left'):L('Осталось '+clock,clock+' left'))),
+   h('span',{className:'sum'},h('b',{},m(price[id])),id==='week'&&h('small',{className:'tiny'},L('потом '+m(p.week)+' в неделю','then '+m(p.week)+' a week')),id==='life'&&limited&&h('small',{},h('s',{},m(p.life_regular))),id==='year'&&small(L(m(month<10000?month:Math.floor((month+99)/100)*100)+' в месяц',m(month<10000?month:Math.floor((month+99)/100)*100)+' a month'))))
+  $('phone').replaceChildren(map(),h('div',{className:'in-app'},h('div',{},h('h3',{},filled(title)),h('p',{className:'txt'},filled(ru?mine.text_ru:mine.text_en))),
+   h('ul',{},list.map(f=>h('li',{},h('span',{},filled(ru?f.ru:f.en)),f.status==='soon'?h('em',{},L('Скоро','Soon')):h('b',{'aria-hidden':'true'},'✓')))),h('div',{},c.plans.map(plan)),
+   chosen?h('div',{className:'buy'},L(chosen==='week'?'Начать за ':'Купить за ',chosen==='week'?'Start for ':'Buy for ')+m(price[chosen])):null))}
+function map(){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),add=(t,a)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);s.append(e)}
+  s.setAttribute('viewBox','0 0 320 96');s.setAttribute('class','map');s.setAttribute('aria-hidden','true')
+  for(let i=0;i<4;i++)add('path',{d:`M-20 ${20+i*42}L340 ${-52+i*42}`,stroke:'var(--road)','stroke-width':7});for(let i=0;i<5;i++)add('path',{d:`M${i*78-20} -10L${i*78+20} 110`,stroke:'var(--road)','stroke-width':7})
+  const all=[[78,36,'#BF5600'],[58,74,'#0B7F75'],[222,34,'#D92E68'],[252,74,'#6C4BE0']];for(const[x,y]of all)add('path',{d:`M160 56Q${(160+x)/2} ${y+22} ${x} ${y}`,stroke:'var(--thread)','stroke-width':2.5,fill:'none'})
+  for(const[x,y,c]of[...all,[160,56,'#2B3FE0']])add('circle',{cx:x,cy:y,r:x===160?15:11,fill:c,stroke:'#fff','stroke-width':3});return s}
+
+const now=()=>{const t=location.hash.slice(1);return views[t]&&(t!=='people'||test)?t:'stats'}
+const go=t=>{if(now()===t)draw();else location.hash=t}
+addEventListener('hashchange',()=>{if(cfg&&!$('app').hidden){pv.plan=null;draw();scrollTo(0,0)}})
+async function draw(){const me=++drawing,tab=now(),link=k=>h('a',{href:'#'+k,'aria-current':k===tab?'page':null},views[k][0])
+ $('tip').hidden=true
+ $('tabs').replaceChildren(link('stats'),h('hr'),...Object.keys(PARTS).map(link),h('hr'),link('versions'),...(test?[link('people')]:[]))
+ changed();let k;try{k=await views[tab][1]()}catch(e){k=[head(views[tab][0]),h('p',{className:'bad',role:'alert',style:'margin-top:16px'},e.message)]}
+ if(me===drawing)$('view').replaceChildren(...k.filter(Boolean))}
 if(pw)open()
 </script></body></html>

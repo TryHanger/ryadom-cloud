@@ -13,6 +13,23 @@ let settings = Settings(freeInvites: 1, premiumInvites: 20, maxFriends: 100, sta
 @Suite struct SendingRulesTests {
     let rules = SendingRules()
 
+    @Test func paceTellsAWalkFromRest() {
+        func at(_ lat: Double, _ accuracy: Double = 8) -> Point { Point(lat: lat, lon: 20, accuracy: accuracy, capturedAt: t0) }
+        var p = Pace(now: t0)
+        func saw(_ x: Point, _ s: Double) -> Bool { p.saw(x, now: t0 + s) }
+        func settled(_ s: Double) -> Bool { p.settled(now: t0 + s) }
+        #expect(p.moving)
+        #expect(!saw(at(10), 0))
+        #expect(!saw(at(10.0002), 60)) // 22 m
+        #expect(!settled(179))
+        #expect(settled(180))
+        #expect(!p.moving)
+        #expect(!saw(at(10.0009, 150), 200)) // 100 m, but the measurement is ±150 m
+        #expect(saw(at(10.0021, 65), 300)) // 233 m
+        #expect(p.moving)
+        #expect(!settled(400))
+        #expect(settled(480))
+    }
     @Test func fenceFollowsThePerson() throws {
         func at(_ lat: Double, _ accuracy: Double = 8, rough: Bool = false) -> Point { Point(lat: lat, lon: 20, accuracy: accuracy, approximate: rough, capturedAt: t0) }
         let home = try #require(Fence.around(at(10), instead: nil))

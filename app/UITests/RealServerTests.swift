@@ -122,22 +122,24 @@ final class RealServerTests: XCTestCase {
         for _ in 0..<4 where !page.isHittable { app.swipeUp() }
         page.tap()
         try need(app.buttons["Send the journal"], 5)
-        for line in app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' · '")).allElementsBoundByIndex.prefix(30) { print("JOURNAL \(name) \(line.label)") }
+        for line in app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' · '")).allElementsBoundByIndex.prefix(45) { print("JOURNAL \(name) \(line.label)") }
     }
 
-    /// A short walk, 240 metres: less than iOS calls a significant move. The friend must see it without the app being opened.
+    /// The friend must see a walk without the app being opened. 240 metres is less than iOS calls a significant move.
+    /// An app that is not running at all is started by iOS only after about 300 metres, so that walk is longer.
     /// Small steps, and readings go on after the stop as on a real phone: iOS decides about the circle only after about 20 seconds outside.
-    @MainActor private func walk(_ name: String, _ app: XCUIApplication, _ kate: String) async throws {
+    @MainActor private func walk(_ name: String, _ metres: Double, _ app: XCUIApplication, _ kate: String) async throws {
         for i in 0..<10 { put(Double(i % 2), speed: 0); try await Task.sleep(for: .seconds(3)) }
         let from = Date.now
-        var behind = Double.infinity, gone = 0.0, wobble = 0.0
-        while gone < 240 || behind > 130, Date.now.timeIntervalSince(from) < 180 {
-            if gone < 240 { gone += 20 } else { wobble = wobble == 0 ? 2 : 0 }
-            put(gone + wobble, speed: gone < 240 ? 1.4 : 0)
+        var behind = Double.infinity, gone = 0.0, wobble = 0.0, worst = 0.0
+        while gone < metres || behind > 130, Date.now.timeIntervalSince(from) < 180 {
+            if gone < metres { gone += 20 } else { wobble = wobble == 0 ? 2 : 0 }
+            put(gone + wobble, speed: gone < metres ? 1.4 : 0)
             try await Task.sleep(for: .seconds(4))
             if let at = try await seen(by: kate) { behind = (lat - at) * 111_195 + gone }
+            worst = max(worst, behind)
         }
-        print("DRIVE walk, \(name), from \(from.formatted(.iso8601)): went \(Int(gone)) m, behind \(Int(behind)) m after \(Int(Date.now.timeIntervalSince(from))) s")
+        print("DRIVE walk, \(name), from \(from.formatted(.iso8601)): went \(Int(gone)) m, at worst \(Int(worst)) m behind, at the end \(Int(behind)) m after \(Int(Date.now.timeIntervalSince(from))) s")
         XCTAssertLessThan(behind, 130, name)
         app.activate()
         try journal(app, name)
@@ -146,13 +148,13 @@ final class RealServerTests: XCTestCase {
     @MainActor func testWalkOnHomeScreen() async throws {
         let (app, kate) = try await always()
         XCUIDevice.shared.press(.home)
-        try await walk("home screen", app, kate)
+        try await walk("home screen", 240, app, kate)
     }
 
     @MainActor func testWalkClosed() async throws {
         let (app, kate) = try await always()
         app.terminate()
-        try await walk("closed", app, kate)
+        try await walk("closed", 600, app, kate)
     }
 
     /// A drive: 6 km in steps of 300 metres. With the app open the friend must see it. How iOS wakes a closed app is only measured:
