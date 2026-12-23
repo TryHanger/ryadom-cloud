@@ -55,6 +55,9 @@ jobs:
       - name: Pictures from the real server
         if: always()
         run: xcrun xcresulttool export attachments --path real.xcresult --output-path real || true
+      - name: Crash reports
+        if: failure()
+        run: cp ~/Library/Logs/DiagnosticReports/Ryadom*.ips . || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "result-${{ matrix.part }}", path: "app/pictures\napp/real\napp/*.log", retention-days: 7, if-no-files-found: ignore }
+        with: { name: "result-${{ matrix.part }}", path: "app/pictures\napp/real\napp/*.log\napp/*.ips", retention-days: 7, if-no-files-found: ignore }

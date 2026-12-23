@@ -44,6 +44,7 @@ struct MapScreen: View {
         .onChange(of: session.shop == nil) { Task { await app.offer() } }
         .onChange(of: chosen?.location == nil) { _, hidden in if hidden { app.trail = nil } } // the friend stopped sharing
         .onChange(of: app.trail?.day.points) { _, p in if let p { show(p.map { Point(lat: $0.lat, lon: $0.lon, accuracy: 0, capturedAt: $0.at) }) } else { fit() } }
+        .task(id: app.trail?.day.stops) { for s in app.trail?.day.stops ?? [] { await app.places.find(s.point) } }
         .sensoryFeedback(.selection, trigger: app.selected)
         .alert(L("Stay visible when the app is closed"), isPresented: $askAlways) {
             Button(L("Continue")) { app.location.askAlways() }
@@ -61,8 +62,8 @@ struct MapScreen: View {
 
     private var map: some View {
         @Bindable var app = app
-        // read here: the map does not notice photos that arrive after its pins were drawn
-        let photos = session.avatars
+        // read here: the map does not notice what arrives after its pins were drawn, and the environment does not reach into them
+        let photos = session.avatars, places = app.places.names
         // a tap on a friend chooses them, a tap on the empty map lets go
         return Map(position: $camera, selection: $app.selected) {
             if let trail = app.trail {
@@ -73,12 +74,12 @@ struct MapScreen: View {
                     Annotation(L("Start"), coordinate: way[0], anchor: .bottom) { WayMark(time: clock(first.at), place: L("Start"), color: color) }.annotationTitles(.hidden)
                 }
                 ForEach(trail.day.stops) { s in
-                    Annotation(clock(s.from), coordinate: .init(latitude: s.lat, longitude: s.lon), anchor: .bottom) { StopMark(stop: s, color: color) }.annotationTitles(.hidden)
+                    Annotation(clock(s.from), coordinate: .init(latitude: s.lat, longitude: s.lon), anchor: .bottom) { WayMark(time: clock(s.from) + "–" + clock(s.to), place: places[PlaceNames.key(s.point)] ?? "", color: color) }.annotationTitles(.hidden)
                 }
             } else if let me = session.myPoint, let to = chosen?.location {
                 // dots mean distance, a solid line is only for a way that was really passed
                 MapPolyline(coordinates: [me.coordinate, to.coordinate])
-                    .stroke(Color.person(chosen?.id ?? ""), style: .init(lineWidth: 5, lineCap: .round, dash: [0.1, 11]))
+                    .stroke(Color.person(chosen?.id ?? ""), style: .init(lineWidth: 4, lineCap: .round, dash: [0.1, 9]))
             }
             if let p = chosen?.location, p.approximate {
                 MapCircle(center: p.coordinate, radius: max(p.accuracy, 300)).foregroundStyle(Color.person(chosen?.id ?? "").opacity(0.18))
@@ -156,10 +157,11 @@ struct MapScreen: View {
                 round("slider.horizontal.3", L("Settings")) { app.go(.settings) }.accessibilityIdentifier("settings")
             }
             if chosen == nil {
-                HStack(spacing: 10) {
+                let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+                row {
                     visibility
-                    Spacer(minLength: 0)
-                    if session.me?.premium == false {
+                    if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                    if session.me?.premium == false, session.offlineSince == nil { // nothing can be bought without the network
                         Button { app.sell("settings") } label: {
                             Label { Text(verbatim: "Premium") } icon: { Image(systemName: "star.fill").imageScale(.small) }
                                 .font(.subheadline.weight(.semibold)).lineLimit(1).padding(.horizontal, 15).frame(minHeight: 44)
@@ -261,6 +263,8 @@ private struct Pull: ViewModifier {
     }
 }
 
+extension Stop { var point: Point { Point(lat: lat, lon: lon, accuracy: 0, capturedAt: from) } }
+
 func clock(_ at: Date) -> String { at.formatted(date: .omitted, time: .shortened) }
 
 /// How fresh the point is. Not on the map, only in the list and in the card.
@@ -300,17 +304,6 @@ private struct WayMark: View {
         }
         .offset(y: 9) // the dot, not its lower edge, is the place
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct StopMark: View {
-    @Environment(AppState.self) private var app
-    var stop: Stop
-    var color: Color
-    var body: some View {
-        let p = Point(lat: stop.lat, lon: stop.lon, accuracy: 0, capturedAt: stop.from)
-        WayMark(time: clock(stop.from) + "–" + clock(stop.to), place: app.places.names[PlaceNames.key(p)] ?? "", color: color)
-            .task(id: PlaceNames.key(p)) { await app.places.find(p) }
     }
 }
 
@@ -424,8 +417,9 @@ private struct FriendList: View {
                 Ringed(avatar: session.avatar(f, 42), gap: 2.5)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(f.name).font(.headline)
-                    HStack(spacing: 0) {
-                        if f.location != nil { Fresh(friend: f).layoutPriority(1); Text(verbatim: " · ").layoutPriority(1) }
+                    let line = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+                    line {
+                        if f.location != nil { Fresh(friend: f).layoutPriority(1); if !size.isAccessibilitySize { Text(verbatim: " · ").layoutPriority(1) } }
                         PlaceText(friend: f)
                     }
                     .font(.subheadline).foregroundStyle(Color.quiet)
@@ -460,7 +454,7 @@ private struct FriendCard: View {
                     Text(friend.name).title(23)
                     PlaceText(friend: friend)
                     HStack(spacing: 14) {
-                        Fresh(friend: friend, card: true)
+                        Fresh(friend: friend, card: true).layoutPriority(1)
                         if let p = friend.location { BatteryLabel(point: p) }
                     }
                     .font(.subheadline)
@@ -501,9 +495,10 @@ private struct FriendCard: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(shown ? L("Hide path") : L("Path")).font(.headline)
                     Text(about ?? L("Last 24 hours")).font(.subheadline).foregroundStyle(Color.quiet)
+                    if size.isAccessibilitySize, session.me?.premium != true { PremiumTag() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if session.me?.premium != true { PremiumTag() } else if !shown { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet) }
+                if session.me?.premium != true { if !size.isAccessibilitySize { PremiumTag() } } else if !shown { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet) }
             }
             .multilineTextAlignment(.leading).padding(9).padding(.trailing, 6).background(Color.card, in: .rect(cornerRadius: 24)).contentShape(.rect)
         }

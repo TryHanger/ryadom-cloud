@@ -221,9 +221,9 @@ private struct Who: View {
         return Button { who = on ? "" : key } label: {
             VStack(alignment: .leading, spacing: 12) {
                 Image(systemName: icon).font(.system(size: 23, weight: .medium)).foregroundStyle(Color.accent).frame(height: 28)
-                Text(title).font(.callout.weight(.semibold)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: size.isAccessibilitySize ? 0 : 42, alignment: .bottomLeading)
+                Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: size.isAccessibilitySize ? 0 : 42, alignment: .bottomLeading)
             }
-            .padding(16).foregroundStyle(Color.ink).background(on ? Color.accentSoft : .card, in: .rect(cornerRadius: 26))
+            .padding(14).foregroundStyle(Color.ink).background(on ? Color.accentSoft : .card, in: .rect(cornerRadius: 26))
             .overlay { if on { RoundedRectangle(cornerRadius: 26).strokeBorder(Color.accent, lineWidth: 2) } }
         }
         .buttonStyle(.press).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("who-" + key)

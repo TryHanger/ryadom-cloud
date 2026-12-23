@@ -32,9 +32,10 @@ struct PhoneSearchPage: View {
 
     private var ask: some View {
         GeometryReader { g in
+            let typing = g.safeAreaInsets.bottom > 100 // the keyboard: the button must stay above it
             ScrollView {
                 VStack(spacing: 0) {
-                    if !size.isAccessibilitySize { PopScene(kind: .find).padding(.bottom, -26).frame(minHeight: 130 + g.safeAreaInsets.top, maxHeight: .infinity) }
+                    if !size.isAccessibilitySize { PopScene(kind: .find).padding(.bottom, -26).frame(minHeight: (typing ? 56 : 130) + g.safeAreaInsets.top, maxHeight: .infinity) }
                     VStack(alignment: .leading, spacing: 12) {
                         if !session.phoneRequests.isEmpty { requests }
                         Text(L("Find a person by phone number")).title(28)
@@ -52,9 +53,16 @@ struct PhoneSearchPage: View {
                 }
                 .frame(minHeight: g.size.height + g.safeAreaInsets.top)
             }
-            .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively).ignoresSafeArea(.container, edges: .top)
+            .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively).ignoresSafeArea(.container, edges: .top).modifier(ClearTop())
         }
         .toolbarBackground(.hidden, for: .navigationBar)
+    }
+
+    /// iOS 26 blurs the top of a scrolled page; here it is a picture.
+    private struct ClearTop: ViewModifier {
+        func body(content: Content) -> some View {
+            if #available(iOS 26, *) { content.scrollEdgeEffectHidden(true, for: .top) } else { content }
+        }
     }
 
     private var sent: some View {
@@ -154,7 +162,7 @@ struct MyNumberPage: View {
 
     var body: some View {
         SubPage(title: L("Search by my number")) {
-            if let mine = session.me?.phone { choice(mine) } else { link }
+            if let mine = session.me?.phone { choice(PhoneNumber(mine).text) } else { link }
             if !session.phoneViews.isEmpty {
                 Text(L("Who looked for you")).title(23).padding(.top, 8)
                 Block {

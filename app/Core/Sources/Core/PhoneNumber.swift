@@ -155,6 +155,8 @@ public struct PhoneEntry: Equatable, Sendable {
         guard let country else { return }
         var d = digits
         if country.code == "7", d.hasPrefix("87") || d.hasPrefix("89") { d.removeFirst() } // 8 701… out of habit
-        rest = String(PhoneNumber("+" + country.code + d).text.dropFirst(country.code.count + 1)).trimmingCharacters(in: .whitespaces)
+        let whole = PhoneNumber("+" + country.code + d)
+        if country.code == "7", let region = whole.region, region != country.region { self.country = .home(region: region) } // +7 701 is Kazakhstan, +7 900 is Russia
+        rest = String(whole.text.dropFirst(country.code.count + 1)).trimmingCharacters(in: .whitespaces)
     }
 }

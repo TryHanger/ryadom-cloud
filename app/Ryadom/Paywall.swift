@@ -15,11 +15,12 @@ struct Paywall: View {
 
     var body: some View {
         GeometryReader { g in
+            let tight = g.size.height < 560 // iPhone SE
             ScrollView {
                 VStack(spacing: 0) {
                     if let shop = session.shop {
-                        if !size.isAccessibilitySize { PopScene(kind: picture(shop)).frame(minHeight: 96, maxHeight: .infinity).clipped() }
-                        content(shop).fixedSize(horizontal: false, vertical: true)
+                        if !size.isAccessibilitySize { PopScene(kind: picture(shop)).frame(minHeight: tight ? 84 : 96, maxHeight: .infinity).clipped() }
+                        content(shop, tight).fixedSize(horizontal: false, vertical: true)
                     } else { waiting }
                 }
                 .frame(minHeight: g.size.height)
@@ -82,25 +83,25 @@ struct Paywall: View {
         .padding(24).padding(.top, 60).frame(maxHeight: .infinity)
     }
 
-    @ViewBuilder private func content(_ shop: Shop) -> some View {
+    @ViewBuilder private func content(_ shop: Shop, _ tight: Bool) -> some View {
         let screen = shop.screen(selling.trigger), large = size.isAccessibilitySize
-        VStack(alignment: large ? .leading : .center, spacing: 14) {
-            Text(screen?.title ?? "").title(26).multilineTextAlignment(large ? .leading : .center)
+        VStack(alignment: large ? .leading : .center, spacing: tight ? 10 : 14) {
+            Text(screen?.title ?? "").title(tight ? 23 : 26).multilineTextAlignment(large ? .leading : .center)
                 .padding(.trailing, large ? 52 : 0) // the close button
             if large { plans(shop) }
-            VStack(spacing: 9) { ForEach(shop.list(for: screen)) { perk($0) } }
+            VStack(spacing: tight ? 5 : 9) { ForEach(shop.list(for: screen)) { perk($0, tight ? 30 : 38) } }
             if !large { plans(shop) }
         }
-        .padding(.horizontal, 20).padding(.top, large ? 24 : 16).padding(.bottom, 10)
+        .padding(.horizontal, 20).padding(.top, large ? 24 : tight ? 10 : 16).padding(.bottom, tight ? 4 : 10)
     }
 
     private func plans(_ shop: Shop) -> some View {
         VStack(spacing: 8) { ForEach(shop.plans) { row($0, shop, on: $0.id == chosen(shop)?.id) } }
     }
 
-    private func perk(_ f: Shop.Feature) -> some View {
+    private func perk(_ f: Shop.Feature, _ side: CGFloat) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon(for: f.key)).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.accent).frame(width: 38, height: 38).background(Color.accentSoft, in: .rect(cornerRadius: 12))
+            Image(systemName: icon(for: f.key)).font(.system(size: side * 0.45, weight: .semibold)).foregroundStyle(Color.accent).frame(width: side, height: side).background(Color.accentSoft, in: .rect(cornerRadius: side * 0.32))
             Text(f.title).font(.callout.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
             if f.soon { Text(L("Soon")).font(.footnote.weight(.semibold)).padding(.horizontal, 9).padding(.vertical, 3).background(Color.soft, in: .capsule) }
         }
@@ -179,7 +180,8 @@ struct Paywall: View {
                 .buttonStyle(.main).accessibilityLabel(promise(p, shop)).accessibilityIdentifier("buy")
                 oneOf(shop, p) { terms($0, shop) }.font(.footnote).multilineTextAlignment(.center)
             }
-            HStack(spacing: 16) {
+            let links = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 16))
+            links {
                 AsyncButton(L("Restore purchases")) { await app.restore() }
                 Button(L("Terms")) { app.say(L("Terms will be written before launch")) }
                 Button(L("Privacy")) { app.say(L("The policy will be written before launch")) }

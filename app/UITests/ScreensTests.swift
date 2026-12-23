@@ -141,7 +141,9 @@ final class ScreensTests: XCTestCase {
         page("02-route", en ? "Your friend’s whole day in one line" : "Весь день друга одной линией"); tap(app.buttons[next])
         page("03-features", en ? "Everything that matters on one map" : "Всё важное на одной карте"); tap(app.buttons[next])
         page("04-who", en ? "Who do you want on your map?" : "Кого хотите видеть на карте?"); tap(app.buttons[en ? "Skip" : "Пропустить"])
-        XCTAssertTrue(app.buttons["buy"].waitForExistence(timeout: 5)); if let shots { shot(shots + "05-paywall") }
+        XCTAssertTrue(app.buttons["buy"].waitForExistence(timeout: 5))
+        if shots != "xl-" { XCTAssertLessThan(app.buttons["plan-life"].frame.maxY, app.buttons["buy"].frame.minY + 1, "all prices are seen without scrolling") }
+        if let shots { shot(shots + "05-paywall") }
         tap(app.buttons["close-offer"])
         page("06-signin", en ? "Sign in so friends know it’s you" : "Войдите, чтобы друзья вас узнали"); tap(app.buttons[en ? "Sign in with Apple" : "Войти с Apple"])
         tap(app.buttons[en ? "Continue" : "Продолжить"])
@@ -168,7 +170,7 @@ final class ScreensTests: XCTestCase {
         tap(app.buttons.matching(identifier: "friend").element(boundBy: 0)); tap(app.buttons["history"])
         let hide = app.buttons.matching(NSPredicate(format: "identifier == 'history' AND label BEGINSWITH 'Скрыть путь'")).firstMatch
         XCTAssertTrue(hide.waitForExistence(timeout: 8)); shot("ru-17b-map-path")
-        tap(app.buttons["history"]); gone(hide); tap(app.buttons["close"])
+        tap(app.buttons["history"]); gone(hide); tap(app.buttons["history"]); XCTAssertTrue(hide.waitForExistence(timeout: 8)); tap(app.buttons["close"]); gone(hide)
         tap(app.buttons["settings"]); shot("ru-18-settings"); app.swipeUp(); shot("ru-19-settings-end"); app.swipeDown()
         tap(app.buttons["profile"]); shot("ru-20-profile"); back(app)
         tap(app.buttons["subscription"]); shot("ru-21-premium"); back(app)
@@ -237,6 +239,7 @@ final class ScreensTests: XCTestCase {
         steady(app); shot("se-08-paywall"); tap(app.buttons["close-offer"])
         tap(app.buttons.matching(identifier: "friend").element(boundBy: 0)); shot("se-09-friend"); tap(app.buttons["close"])
         tap(app.buttons["phone-search"]); shot("se-10-search"); tap(app.textFields["search-number"]); shot("se-11-search-typing")
+        XCTAssertLessThanOrEqual(app.buttons["search"].frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "the button is above the keyboard")
     }
 
     /// Every quickly typed letter must stay, with and without the dash.

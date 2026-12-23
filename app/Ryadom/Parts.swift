@@ -376,7 +376,7 @@ struct RouteScene: View {
                 city(g)
                 let color = Color(hex: 0xD92E68), done = still || calm ? 1 : City.ease((t.date.timeIntervalSince(start) - 0.4) / 4.5)
                 let end = g.trail(Self.route, from: City.at(82, 470), done, color, inside: .white)
-                for (share, x, y, dx, dy, time, place) in [(0.036, 82, 440, 66, 16, "8:40", L("Home")), (0.287, 226, 372, 78, 0, "9:15–12:50", L("Work")), (0.62, 82, 236, 62, 4, "13:05", L("Café"))] as [(Double, CGFloat, CGFloat, CGFloat, CGFloat, String, String)] where done > share {
+                for (share, x, y, dx, dy, time, place) in [(0.036, 82, 440, -46, -10, "8:40", L("Home")), (0.287, 226, 372, 78, 0, "9:15–12:50", L("Work")), (0.62, 82, 236, 62, 4, "13:05", L("Café"))] as [(Double, CGFloat, CGFloat, CGFloat, CGFloat, String, String)] where done > share {
                     g.dot(City.at(x, y), 11.5, color); g.dot(City.at(x, y), 6.5, .white)
                     g.sign(time, place, City.at(x + dx, y + dy))
                 }
@@ -590,7 +590,7 @@ private struct PhoneInput: UIViewRepresentable {
             head += new
             let before = next.country
             next.type(head + old.substring(from: NSMaxRange(range)))
-            return set(f, next, after: before == next.country ? digits(head) : .max)
+            return set(f, next, after: before?.code == next.country?.code ? digits(head) : .max)
         }
 
         /// The cursor stays after the digit it was after.
