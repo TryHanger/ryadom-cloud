@@ -1,0 +1,66 @@
+name: iOS
+# Cloud Mac minutes cost money: started by hand, only the part that is needed.
+# gh workflow run ios.yml --ref main -f part=server
+on:
+  workflow_dispatch:
+    inputs:
+      part: { type: choice, options: [server, walks, other-walks, all], default: all, description: "server: real server and movement; the other two: screens" }
+permissions: { contents: read }
+concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(inputs.part == 'all' && '[\"server\",\"walks\",\"other-walks\"]' || format('[\"{0}\"]', inputs.part)) }}" } } # at the same time, the build itself is short
+    timeout-minutes: 25
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/strings.py && git diff --exit-code
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Ryadom.xcodeproj -scheme Ryadom -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E "error:|warning:|BUILD|SUCCEEDED|FAILED" | sort -u
+      - uses: actions/setup-go@v5
+        if: matrix.part == 'server'
+        with: { go-version-file: server/go.mod, cache-dependency-path: server/go.sum }
+      - name: Real server
+        if: matrix.part == 'server'
+        run: |
+          set -o pipefail
+          brew install --quiet postgresql@17
+          export PATH="$(brew --prefix postgresql@17)/bin:$PATH" LC_ALL=C
+          initdb -D /tmp/pg -U ryadom >/dev/null && pg_ctl -D /tmp/pg -o "-p 55432" -l /tmp/pg.log -w start && createdb -h 127.0.0.1 -p 55432 -U ryadom ryadom
+          (cd ../server && go build -o /tmp/server . && DATABASE_URL="postgres://ryadom@127.0.0.1:55432/ryadom?sslmode=disable" CODE_SECRET="$(openssl rand -hex 32)" DEV_MODE=1 nohup /tmp/server > "$GITHUB_WORKSPACE/app/server.log" 2>&1 &)
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8080/healthz && break; sleep 1; done
+          xcrun simctl bootstatus 'iPhone 17' -b >/dev/null
+          xcrun simctl location 'iPhone 17' set 43.238,76.889
+          xcodebuild test-without-building -project Ryadom.xcodeproj -scheme Ryadom -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build -only-testing:RyadomUITests/RealServerTests/testMeetFriendAndMove -resultBundlePath real.xcresult 2>&1 | tee real.log | grep -E "error:|Test Case|Executed|FAILED|SUCCEEDED" || failed=1
+          xcrun simctl spawn 'iPhone 17' log show --last 5m --predicate 'subsystem == "app.ryadom"' > device.log 2>&1 || true
+          exit ${failed:-0}
+      - name: Drive
+        if: ${{ !cancelled() && matrix.part == 'server' }}
+        run: |
+          set -o pipefail
+          xcrun simctl uninstall 'iPhone 17' app.ryadom.ios; xcrun simctl keychain 'iPhone 17' reset
+          xcodebuild test-without-building -project Ryadom.xcodeproj -scheme Ryadom -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build -only-testing:RyadomUITests/RealServerTests/testDrive -resultBundlePath drive.xcresult 2>&1 | tee drive.log | grep -E "error:|Test Case|DRIVE|JOURNAL|FAILED|SUCCEEDED"
+      - name: Screens
+        if: matrix.part != 'server'
+        run: |
+          set -o pipefail
+          first="testRussianMapAndSettings testRussianFirstLaunch testCodeTypedQuickly testEnglishDark" # the rest, new ones too, goes to the other part
+          only=(); for t in $first; do [ ${{ matrix.part }} = walks ] && only+=("-only-testing:RyadomUITests/ScreensTests/$t") || only+=("-skip-testing:RyadomUITests/ScreensTests/$t"); done
+          [ ${{ matrix.part }} = walks ] || only+=("-only-testing:RyadomUITests/ScreensTests")
+          xcodebuild test-without-building -project Ryadom.xcodeproj -scheme Ryadom -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build "${only[@]}" -resultBundlePath result.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|FAILED|SUCCEEDED"
+      - name: Pictures
+        if: always()
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures || true
+      - name: Pictures from the real server
+        if: always()
+        run: xcrun xcresulttool export attachments --path real.xcresult --output-path real || true
+      - name: Pictures from the drive
+        if: always()
+        run: xcrun xcresulttool export attachments --path drive.xcresult --output-path drive || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "result-${{ matrix.part }}", path: "app/pictures\napp/real\napp/drive\napp/*.log", retention-days: 7, if-no-files-found: ignore }

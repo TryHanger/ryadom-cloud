@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Рядом: админка</title>
+<style>
+:root{color-scheme:light dark;--bg:#F5F2FF;--card:#fff;--soft:#E9E4FB;--ink:#1A1440;--muted:#5E577F;--line:#D9D2F0;--accent:#2B3FE0;--on:#fff;--bad:#C0202F}
+@media(prefers-color-scheme:dark){:root{--bg:#120E2B;--card:#1F1942;--soft:#30285E;--ink:#F3F0FF;--muted:#B0A8D6;--line:#3A3170;--accent:#9AA6FF;--on:#120E2B;--bad:#FF8D94}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",sans-serif;padding-bottom:110px}
+main,header,nav{max-width:1080px;margin:auto;padding:0 20px}
+header{padding-top:24px}h1{font-size:26px;margin:0}h2{font-size:20px;margin:34px 0 4px}h3{font-size:16px;margin:0 0 10px}
+p{margin:4px 0 14px;color:var(--muted);max-width:75ch}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;margin-bottom:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;border-radius:12px;padding:10px 15px;background:var(--soft);cursor:pointer;min-height:44px}
+button:hover{filter:brightness(.96)}button:disabled{opacity:.5;cursor:default}
+button[aria-current=true],button.main{background:var(--accent);color:var(--on);font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.card{background:var(--card);border-radius:18px;padding:18px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px}.two .card,.grid .card{margin:0}
+label{display:block;font-size:14px;color:var(--muted)}
+input:not([type=checkbox]),select,textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px;min-height:44px}
+textarea{resize:vertical;min-height:70px}input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);vertical-align:-4px;margin:0 8px 0 0}
+label.tick{color:var(--ink);font-size:16px;padding:8px 0}
+.num b{display:block;font-size:30px;line-height:1.2}.num span{color:var(--muted);font-size:14px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--muted);font-size:14px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.step{display:grid;grid-template-columns:minmax(130px,230px) 1fr 120px;gap:12px;align-items:center;padding:5px 0}.step i{display:block;height:18px;background:var(--accent);border-radius:0 4px 4px 0;min-width:2px}.step b{font-variant-numeric:tabular-nums}.step small{color:var(--muted)}
+svg{display:block;width:100%;height:150px}svg rect.b{fill:var(--accent)}svg g:hover rect.b{opacity:.7}svg line{stroke:var(--line)}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+#bar{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap}
+.bad{color:var(--bad)}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#login{max-width:380px;margin:12vh auto;padding:0 20px}
+</style></head><body>
+<form id="login"><h1>Админка «Рядом»</h1><p>Пароль лежит в файле server/.env, строка ADMIN_PASSWORD.</p><label>Пароль<input id="pw" type="password" autocomplete="current-password" required></label><p id="lerr" class="bad" role="alert"></p><button class="main">Войти</button></form>
+<div id="app" hidden><header><h1>Админка «Рядом»</h1></header><nav id="tabs"></nav><main id="view"></main></div>
+<div id="bar" hidden><span id="msg" role="status"></span><button id="undo">Отменить правки</button><button id="save" class="main">Сохранить для всех</button></div>
+<script>
+const $=id=>document.getElementById(id)
+function h(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null));return e}
+let pw=sessionStorage.pw||'',cfg,saved,version=0,versions=[],test=false,tab='stats',days=30,drawing=0
+async function api(method,path,body){
+  const r=await fetch('/admin/api/'+path,{method,headers:{Authorization:'Bearer '+pw},body:body&&JSON.stringify(body)})
+  const j=await r.json().catch(()=>({}))
+  if(r.status===401){sessionStorage.removeItem('pw');$('app').hidden=$('bar').hidden=true;$('login').hidden=false;throw Error('Неверный пароль')}
+  if(!r.ok)throw Error({too_many_requests:'Слишком много попыток, подождите минуту',bad_input:'Проверьте, что все поля заполнены правильно'}[j.error]||j.error||'Сервер не ответил');return j}
+function take(j){cfg=j.config;saved=JSON.stringify(cfg);version=j.version;versions=j.versions;test=j.test}
+$('login').onsubmit=async e=>{e.preventDefault();pw=$('pw').value;$('lerr').textContent='';await open()}
+async function open(){try{take(await api('GET','config'));sessionStorage.pw=pw;$('login').hidden=true;$('app').hidden=false;$('pw').value='';draw()}catch(e){$('lerr').textContent=e.message}}
+const dirty=()=>JSON.stringify(cfg)!==saved
+function check(m){$('bar').hidden=!dirty()&&!m;$('msg').textContent=m||'Есть несохранённые правки';$('msg').className='';$('save').hidden=$('undo').hidden=!dirty()}
+$('undo').onclick=()=>{cfg=JSON.parse(saved);draw()}
+$('save').onclick=async()=>{$('save').disabled=true;try{take(await api('PUT','config',{version,config:cfg}));draw();check('Сохранено. Приложение возьмёт новые значения при следующем открытии экрана');setTimeout(()=>dirty()||check(),4000)}catch(e){$('msg').textContent=e.message;$('msg').className='bad'}$('save').disabled=false}
+addEventListener('beforeunload',e=>{if(cfg&&dirty())e.preventDefault()})
+
+const T={app_open:'Открыли приложение',intro_done:'Прошли знакомство',signed_in:'Вошли в аккаунт',location_allowed:'Разрешили геолокацию',invite_shared:'Позвали друга',friend_added:'Появился первый друг',paywall_view:'Увидели экран покупки',paywall_buy:'Нажали «Купить»',purchased:'Купили'}
+const S={onboarding:'После знакомства',first_friend:'После первого друга',friend_limit:'Закончились приглашения',search:'Поиск по номеру',history:'Кнопка «История»',places:'Кнопка «Места»',alerts:'Кнопка «Уведомления»',groups:'Кнопка «Группы»',regular:'По дням активности',settings:'Раздел Premium в настройках',expired:'Подписка закончилась','':'Не указано'}
+const P={week:'Неделя',year:'Год',life:'Навсегда'}
+const input=(name,o,k,opt={})=>h('label',{},name,h(opt.area?'textarea':'input',{type:opt.money||opt.num?'number':'text',step:opt.money?'0.01':'1',min:0,value:opt.money?o[k]/100:o[k],oninput:e=>{o[k]=opt.money?Math.round(+e.target.value*100):opt.num?Math.round(+e.target.value):e.target.value;check();opt.after&&opt.after()}}))
+const pick=(name,o,k,list,after)=>h('label',{},name,h('select',{onchange:e=>{o[k]=e.target.value;check();after&&after()}},Object.entries(list).map(([v,t])=>h('option',{value:v,selected:o[k]===v},t))))
+const tick=(name,on,set)=>h('label',{className:'tick'},h('input',{type:'checkbox',checked:on,onchange:e=>{set(e.target.checked);check()}}),name)
+const card=(...k)=>h('section',{className:'card'},...k)
+const off=(p,was)=>was>p?Math.floor((was-p)*100/was):0
+const table=(heads,rows)=>h('div',{className:'scroll'},h('table',{},h('thead',{},h('tr',{},heads.map((t,i)=>h('th',{className:i?'n':''},t)))),h('tbody',{},rows.map(r=>h('tr',{},r.map((c,i)=>h('td',{className:i?'n':''},c)))))))
+const share=(a,b)=>b?Math.round(a/b*100)+'%':'–'
+
+const views={
+ stats:['Статистика',async()=>{
+  const s=await api('GET','stats?days='+days),first=s.funnel[0].people
+  const chart=(title,key)=>{const max=Math.max(1,...s.daily.map(d=>d[key])),w=600/s.daily.length,ns='http://www.w3.org/2000/svg',v=document.createElementNS(ns,'svg')
+   v.setAttribute('viewBox','0 0 600 150');v.setAttribute('preserveAspectRatio','none');v.setAttribute('role','img');v.setAttribute('aria-label',title+', числа есть в таблице ниже')
+   const add=(p,t,a)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e}
+   add(v,'line',{x1:0,x2:600,y1:149.5,y2:149.5})
+   s.daily.forEach((d,i)=>{const g=add(v,'g',{}),y=d[key]/max*140;add(g,'rect',{x:i*w,y:0,width:w,height:150,fill:'transparent'});add(g,'rect',{class:'b',x:i*w+1,y:149-y,width:Math.max(1,Math.min(w-2,24)),height:y});add(g,'title',{}).textContent=d.day+': '+d[key]})
+   return card(h('h3',{},title+', больше всего за день: '+Math.max(...s.daily.map(d=>d[key]))),v,h('div',{className:'axis'},h('span',{},s.daily[0].day),h('span',{},s.daily.at(-1).day)))}
+  const num=(n,t)=>h('div',{className:'card num'},h('b',{},String(n)),h('span',{},t))
+  const pay=(name,rows,names)=>card(h('h3',{},name),rows.length?table(['','Показов','Людей','Закрытий','Нажали «Купить»','Купили','Доля покупок'],rows.map(r=>[names(r.key),r.views,r.people,r.closes,r.taps,r.purchases,share(r.purchases,r.people)])):h('p',{},'Показов ещё не было.'))
+  return[h('div',{className:'row'},[7,30,90].map(d=>h('button',{'aria-current':String(d===days),onclick:()=>{days=d;draw()}},d+' дней'))),
+   h('div',{className:'grid'},num(s.totals.users,'аккаунтов всего'),num(s.totals.with_friends,'с хотя бы одним другом'),num(s.totals.premium,'с Premium сейчас'),num(first,'новых установок за '+days+' дней')),
+   card(h('h3',{},'Воронка новых людей'),h('p',{},'Кто впервые открыл приложение за этот срок и до какого шага дошёл. Процент считается от всех открывших.'),s.funnel.map(f=>h('div',{className:'step'},h('span',{},T[f.name]),h('i',{style:'width:'+(first?Math.min(100,f.people/first*100):0)+'%'}),h('span',{},h('b',{},String(f.people)),' ',h('small',{},share(f.people,first)))))),
+   h('div',{className:'two'},chart('Новые установки','new'),chart('Активные люди','active')),
+   card(h('h3',{},'Сколько людей возвращается'),table(['Через','Было людей','Вернулись','Доля'],s.retention.map(r=>[r.day+' дн.',r.people,r.returned,share(r.returned,r.people)]))),
+   pay('Экран покупки по месту показа',s.by_trigger,k=>S[k]||k),pay('Варианты A/B',s.by_variant,k=>k||'До входа'),
+   card(h('h3',{},'Какие тарифы покупают'),s.by_plan.length?table(['Тариф','Купили'],s.by_plan.map(r=>[P[r.key]||r.key,r.purchases])):h('p',{},'Покупок ещё не было.')),
+   card(h('details',{},h('summary',{},'По дням в таблице'),table(['День','Новые','Активные'],s.daily.slice().reverse().map(d=>[d.day,d.new,d.active]))))]}],
+ prices:['Цены',()=>{
+  const out=[h('p',{},'Проценты приложение считает само. Год сравнивается с 52 неделями по обычной цене, «Навсегда» — с ценой после таймера. Когда подключим оплату Apple, списывать деньги будет App Store по своим ценам: их нужно будет держать такими же.')]
+  for(const[cur,p]of Object.entries(cfg.prices)){const o=h('p',{}),re=()=>{o.textContent='Выгода: год '+off(p.year,p.week*52)+'%, навсегда '+off(p.life,p.life_regular)+'% (пока идёт таймер)'};re()
+   const f=(n,k)=>input(n,p,k,{money:1,after:re})
+   out.push(card(h('h3',{},cur==='KZT'?'Тенге, KZT':cur==='USD'?'Доллары, USD':cur),h('div',{className:'grid'},f('Первая неделя','week_first'),f('Каждая следующая неделя','week'),f('Год','year'),f('Навсегда, пока идёт таймер','life'),f('Навсегда после таймера','life_regular')),o))}
+  out.push(card(h('h3',{},'Таймер и тарифы'),h('div',{className:'grid'},input('Таймер на «Навсегда», часов (0 — выключен)',cfg,'offer_hours',{num:1}),pick('Выбран сразу',cfg,'default_plan',P)),h('p',{},'Таймер у каждого человека свой, начинается с первого входа и не сбрасывается. После него цена действительно становится выше.'),Object.keys(P).map(id=>tick('Показывать «'+P[id]+'»',cfg.plans.includes(id),on=>cfg.plans=on?Object.keys({year:1,life:1,week:1}).filter(x=>x===id||cfg.plans.includes(x)):cfg.plans.filter(x=>x!==id)))))
+  const regions=h('textarea',{value:Object.entries(cfg.regions).map(x=>x.join(' ')).join('\n'),oninput:e=>{cfg.regions=Object.fromEntries(e.target.value.split('\n').map(l=>l.trim().toUpperCase().split(/\s+/)).filter(x=>x.length===2));check()}})
+  out.push(card(h('h3',{},'Валюта по стране'),h('div',{className:'grid'},h('label',{},'Страна и валюта, по одной в строке',regions),pick('Для остальных стран',cfg,'default_currency',Object.fromEntries(Object.keys(cfg.prices).map(k=>[k,k]))))))
+  return out}],
+ shows:['Показы и тексты',()=>[
+  card(h('h3',{},'Как часто показывать самим'),h('div',{className:'grid'},input('Пауза между показами, часов',cfg.rules,'pause_hours',{num:1}),input('После скольких отказов подряд — длинная пауза',cfg.rules,'refusals',{num:1}),input('Длинная пауза, дней',cfg.rules,'long_pause_days',{num:1}),h('label',{},'Дни активности',h('input',{value:cfg.rules.days.join(', '),oninput:e=>{cfg.rules.days=e.target.value.split(/[^0-9]+/).filter(Boolean).map(Number);check()}}))),h('p',{},'Подписчикам не показываем никогда. Повторно предлагаем только тем, у кого уже есть друг. Когда человек сам нажал платную функцию, экран открывается сразу.')),
+  h('p',{},'В текстах {free} и {premium} заменятся на число друзей из лимитов.'),
+  ...cfg.screens.map(s=>card(h('h3',{},S[s.trigger]),tick('Включён',s.on,v=>s.on=v),h('div',{className:'grid'},input('Заголовок',s,'title_ru'),input('Заголовок на английском',s,'title_en'),input('Текст',s,'text_ru',{area:1}),input('Текст на английском',s,'text_en',{area:1}),pick('Первой в списке',s,'feature',Object.fromEntries(cfg.features.map(f=>[f.key,f.ru]))))))]],
+ features:['Функции и лимиты',()=>[
+  card(h('h3',{},'Лимиты'),h('div',{className:'grid'},input('Друзей по приглашению бесплатно',cfg.limits,'free_invites',{num:1}),input('С Premium',cfg.limits,'premium_invites',{num:1}),input('Всего друзей на карте, не больше',cfg.limits,'max_friends',{num:1}))),
+  h('p',{},'«Скоро» показывает пометку рядом с функцией. Перед публикацией в App Store всё, что не готово, нужно скрыть: Apple не пропускает рекламу того, чего нет.'),
+  ...cfg.features.map(f=>card(h('h3',{},f.ru),h('div',{className:'grid'},input('Название',f,'ru'),input('На английском',f,'en'),pick('Состояние',f,'status',{on:'Работает',soon:'Скоро',hidden:'Скрыта'})),tick('В списке на экране покупки',f.listed,v=>f.listed=v)))]],
+ tests:['A/B-тест',()=>[h('p',{},'Каждый человек всегда видит один и тот же вариант. Пустые поля — как у всех. Заголовок действует после знакомства и в разделе Premium. Не меняйте доли во время теста: люди перейдут в другой вариант и сравнение испортится.'),
+  ...cfg.variants.map((v,i)=>card(h('h3',{},'Вариант '+v.key),h('div',{className:'grid'},input('Доля',v,'weight',{num:1}),input('Заголовок',v,'title_ru'),input('Заголовок на английском',v,'title_en'),pick('Тариф выбран сразу',v,'default_plan',{'':'Как у всех',...P})),cfg.variants.length>1?h('button',{onclick:()=>{cfg.variants.splice(i,1);draw()}},'Убрать вариант'):null)),
+  cfg.variants.length<4?h('button',{onclick:()=>{const key=['A','B','C','D'].find(k=>!cfg.variants.some(v=>v.key===k));cfg.variants.push({key,weight:100,title_en:'',title_ru:'',default_plan:''});draw()}},'Добавить вариант'):null]],
+ history:['Прошлые версии',()=>[h('p',{},'Каждое сохранение остаётся здесь. Откройте старую версию, проверьте и сохраните, чтобы вернуть её.'),card(versions.length?table(['Когда',''],versions.map((v,i)=>[new Date(v.at).toLocaleString('ru'),i?h('button',{onclick:async()=>{cfg=await api('GET','versions/'+v.version);tab='prices';draw()}},'Открыть'):'сейчас'])):h('p',{},'Пока работают начальные настройки.'))]],
+ people:['Проверка',async()=>{const list=(await api('GET','testers')).users,go=(u,d)=>async()=>{await api('POST','testers/'+u.id,{do:d});draw()}
+  return[h('p',{},'Только в тестовом режиме. Переключайте подписку на своём аккаунте и смотрите экраны на телефоне: сверните приложение и откройте снова.'),card(table(['Имя','Друзей','Premium',''],list.map(u=>[(u.name||'Без имени')+' · '+u.id.slice(0,4),u.friends,u.premium?'есть':'нет',h('div',{className:'row'},h('button',{onclick:go(u,u.premium?'free':'premium')},u.premium?'Снять':'Дать'),h('button',{onclick:go(u,'expired')},'Как будто закончилась'),h('button',{onclick:go(u,'offer')},'Таймер заново'))])))]}],
+}
+async function draw(){const me=++drawing
+ $('tabs').replaceChildren(...Object.entries(views).filter(([k])=>k!=='people'||test).map(([k,v])=>h('button',{'aria-current':String(k===tab),onclick:()=>{tab=k;draw()}},v[0])))
+ check();let k;try{k=await views[tab][1]()}catch(e){k=[h('p',{className:'bad',role:'alert'},e.message)]}
+ if(me===drawing)$('view').replaceChildren(h('h2',{},views[tab][0]),...k.filter(Boolean))}
+if(pw)open()
+</script></body></html>

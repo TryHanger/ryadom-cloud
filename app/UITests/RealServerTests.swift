@@ -1,0 +1,179 @@
+import CoreLocation
+import XCTest
+
+/// The app with its real network, Keychain and location against our server next to the simulator. Run by the "Real server" step only.
+final class RealServerTests: XCTestCase {
+    private let base = URL(string: "http://127.0.0.1:8080")!
+
+    @MainActor private func call(_ method: String, _ path: String, _ body: [String: Any]? = nil, token: String? = nil) async throws -> [String: Any] {
+        var r = URLRequest(url: base.appending(path: path))
+        r.httpMethod = method
+        r.httpBody = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        if let token { r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, res) = try await URLSession.shared.data(for: r)
+        XCTAssertTrue((200..<300).contains((res as! HTTPURLResponse).statusCode), "\(method) \(path): \(String(decoding: data, as: UTF8.self))")
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
+    /// Stops the test: in an async test a failed assertion alone lets it run on.
+    @MainActor private func need(_ e: XCUIElement, _ seconds: TimeInterval, line: UInt = #line) throws {
+        _ = try XCTUnwrap(e.waitForExistence(timeout: seconds) ? e : nil, "\(e) is missing", line: line)
+    }
+
+    /// First launch with a friend's code. The friend is only a script.
+    @MainActor private func meet() async throws -> (app: XCUIApplication, kate: String, point: [String: Any]) {
+        continueAfterFailure = false
+        let kate = try await call("POST", "/dev/login", ["provider": "google", "account": UUID().uuidString, "name": "Kate"])["access_token"] as! String
+        let point: [String: Any] = ["lat": 43.242, "lon": 76.895, "accuracy": 8, "approximate": false, "battery": 37, "charging": false, "captured_at": ISO8601DateFormatter().string(from: .now)]
+        _ = try await call("PUT", "/v1/me/location", point, token: kate)
+        let code = try await call("POST", "/v1/invites", ["share": true], token: kate)["code"] as! String
+
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-noOffers"]
+        app.launch()
+        for title in ["Unlock every secret", "You decide who sees you", "Were you invited?"] { app.buttons["Next"].tap(); try need(app.staticTexts[title], 5) }
+        app.textFields["code"].tap(); app.textFields["code"].typeText(code)
+        XCTAssertEqual(app.textFields["code"].value as? String, code)
+        app.buttons["Use code"].tap()
+        try need(app.buttons["Sign in with Apple"], 5)
+        app.buttons["Sign in with Apple"].tap()
+        try need(app.textFields["name"], 10)
+        app.textFields["name"].tap(); app.textFields["name"].typeText("Nick"); app.buttons["Next"].tap()
+        try need(app.buttons["Continue"], 10)
+        app.buttons["Continue"].tap()
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"]
+        try need(system, 10)
+        system.tap()
+
+        try need(app.buttons["Accept"], 15)
+        app.buttons["Accept"].tap()
+        try need(app.buttons["manage"], 10)
+        return (app, kate, point)
+    }
+
+    @MainActor func testMeetFriendAndMove() async throws {
+        let (app, kate, point) = try await meet()
+
+        // my point went to the server by itself
+        var mine: [String: Any]?
+        for _ in 0..<20 where mine == nil {
+            let list = try await call("GET", "/v1/friends", token: kate)["friends"] as? [[String: Any]]
+            mine = list?.first?["location"] as? [String: Any]
+            if mine == nil { try await Task.sleep(for: .seconds(1)) }
+        }
+        XCTAssertEqual(try XCTUnwrap(mine?["lat"] as? Double), 43.238, accuracy: 0.01)
+
+        let battery = app.descendants(matching: .any).matching(identifier: "battery").firstMatch
+        try need(battery, 5)
+        XCTAssertEqual(battery.label, "Battery 37%")
+
+        // the friend hides, and the open app learns it over the live channel
+        _ = try await call("PATCH", "/v1/me", ["sharing": false], token: kate)
+        try need(app.staticTexts["Location unavailable"], 10)
+        XCTAssertFalse(battery.exists, "the battery goes away together with the place")
+        // and comes back
+        _ = try await call("PATCH", "/v1/me", ["sharing": true], token: kate)
+        _ = try await call("PUT", "/v1/me/location", point, token: kate)
+        try need(app.buttons["Show on map"], 10)
+        // asks for my location: a banner appears
+        let me = try await call("GET", "/v1/friends", token: kate)["friends"] as! [[String: Any]]
+        _ = try await call("POST", "/v1/friends/\(me[0]["id"]!)/ask", token: kate)
+        try need(app.staticTexts["Kate asks where you are"], 10)
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = "real-01-asked"; a.lifetime = .keepAlways; add(a)
+
+        // sign-in survives a restart: it lives in Keychain
+        app.terminate(); app.launch()
+        try need(app.buttons["friend"], 15)
+        app.buttons["visibility"].tap()
+        try need(app.buttons["You’re hidden"], 10)
+        let after = try await call("GET", "/v1/friends", token: kate)["friends"] as! [[String: Any]]
+        XCTAssertTrue(after[0]["location"] is NSNull)
+    }
+
+    /// A drive: 6 km in steps of 300 metres. With the app open the friend must see it. How iOS wakes a closed app is only measured:
+    /// the simulator is not a phone, the answer comes from a real iPhone.
+    @MainActor func testDrive() async throws {
+        let (app, kate, _) = try await meet()
+        app.buttons["close"].tap()
+        app.buttons["settings"].tap()
+        let access = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Location access'")).firstMatch
+        try need(access, 5); access.tap()
+        try need(app.alerts.buttons["Continue"], 5); app.alerts.buttons["Continue"].tap()
+        let always = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Change to Always Allow"]
+        try need(always, 10); always.tap()
+        try need(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Location access' AND label CONTAINS 'Always'")).firstMatch, 10)
+        app.navigationBars.buttons.firstMatch.tap()
+
+        var lat = 43.238
+        /// Returns how far behind the friend's map is after the drive, in metres, and how many different points it showed.
+        @MainActor func drive(_ name: String, steps: Int, pause: Double) async throws -> (behind: Double, points: Int) {
+            var seen: Set<Double> = []
+            for _ in 0..<steps {
+                lat += 0.0027 // 300 m
+                XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: .init(latitude: lat, longitude: 76.889), altitude: 700, horizontalAccuracy: 8, verticalAccuracy: 8, course: 0, speed: 20, timestamp: .now))
+                try await Task.sleep(for: .seconds(pause))
+                let list = try await call("GET", "/v1/friends", token: kate)["friends"] as? [[String: Any]]
+                if let at = (list?.first?["location"] as? [String: Any])?["lat"] as? Double { seen.insert(at) }
+            }
+            let last = seen.max() ?? 0
+            let result = (behind: (lat - last) * 111_195, points: seen.count)
+            print("DRIVE \(name): \(steps) steps, friend saw \(result.points) points, behind \(Int(result.behind)) m")
+            return result
+        }
+
+        continueAfterFailure = true // the measurements below are wanted in any case
+        let open = try await drive("open", steps: 5, pause: 6)
+        XCTAssertLessThan(open.behind, 350)
+        XCTAssertGreaterThanOrEqual(open.points, 3)
+
+        /// A short walk, 240 metres: less than iOS calls a significant move. The friend must see it without the app being opened.
+        /// Small steps, and readings go on after the stop as on a real phone: iOS decides about the circle only after about 20 seconds outside.
+        @MainActor func walk(_ name: String) async throws {
+            @MainActor func at(_ metres: Double) {
+                XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: .init(latitude: lat + metres / 111_195, longitude: 76.889), altitude: 700, horizontalAccuracy: 8, verticalAccuracy: 8, course: 0, speed: 1.4, timestamp: .now))
+            }
+            // the drive before it ends in a significant move of its own: let it pass, or it would hide the answer
+            for i in 0..<10 { at(Double(i % 2)); try await Task.sleep(for: .seconds(3)) }
+            let from = Date.now
+            var behind = Double.infinity, gone = 0.0, wobble = 0.0
+            while (gone < 240 || behind > 130), Date.now.timeIntervalSince(from) < 150 {
+                if gone < 240 { gone += 20 } else { wobble = wobble == 0 ? 2 : 0 }
+                at(gone + wobble)
+                try await Task.sleep(for: .seconds(4))
+                let list = try await call("GET", "/v1/friends", token: kate)["friends"] as? [[String: Any]]
+                if let seen = (list?.first?["location"] as? [String: Any])?["lat"] as? Double { behind = (lat - seen) * 111_195 + gone }
+            }
+            lat += gone / 111_195
+            print("DRIVE walk, \(name), from \(from.formatted(.iso8601)): behind \(Int(behind)) m after \(Int(Date.now.timeIntervalSince(from))) s")
+            XCTAssertLessThan(behind, 130, name)
+        }
+
+        @MainActor func journal(_ name: String) throws {
+            try need(app.buttons["settings"], 15); app.buttons["settings"].tap()
+            let page = app.buttons["Test journal"]
+            for _ in 0..<4 where !page.isHittable { app.swipeUp() }
+            page.tap()
+            try need(app.buttons["Send the journal"], 5)
+            for line in app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' · '")).allElementsBoundByIndex.prefix(40) { print("JOURNAL \(name) \(line.label)") }
+        }
+
+        XCUIDevice.shared.press(.home)
+        try await walk("home screen")
+        app.activate()
+        try journal("walk, home screen")
+        app.terminate()
+        try await walk("closed")
+        app.launch()
+        try journal("walk, closed")
+        XCUIDevice.shared.press(.home)
+        _ = try await drive("home screen", steps: 8, pause: 5)
+        app.terminate()
+        _ = try await drive("closed", steps: 8, pause: 5)
+
+        app.launch()
+        try journal("drives")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = "real-02-journal"; a.lifetime = .keepAlways; add(a)
+    }
+}

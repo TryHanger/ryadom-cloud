@@ -1,0 +1,23 @@
+name: iPhone
+# A test version for a real iPhone, started by hand. It is not signed: the installer on Windows signs it with a free Apple ID.
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 15
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build -project Ryadom.xcodeproj -scheme Ryadom -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO 2>&1 | tee build.log | grep -E "error:|warning:|BUILD|SUCCEEDED|FAILED" | sort -u
+      - name: Pack
+        run: |
+          mkdir Payload && cp -R build/Build/Products/Debug-iphoneos/Ryadom.app Payload/
+          file Payload/Ryadom.app/Ryadom; find Payload | head -40; plutil -p Payload/Ryadom.app/Info.plist
+          zip -qry Ryadom.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone, path: app/Ryadom.ipa, retention-days: 7 }

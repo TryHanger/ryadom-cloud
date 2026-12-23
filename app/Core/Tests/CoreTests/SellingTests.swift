@@ -1,0 +1,124 @@
+import Foundation
+import Testing
+@testable import Core
+
+private let shopJSON = #"""
+{"currency":"KZT","default_plan":"year","expired":false,"offer_ends_at":"2099-01-01T00:00:00Z",
+"plans":[{"id":"year","price":1599000,"save_percent":97,"limited":false},{"id":"life","price":2299000,"instead":2999000,"save_percent":23,"limited":true},{"id":"week","price":49900,"then":1199900,"save_percent":0,"limited":false}],
+"features":[{"key":"live","title":"Live","soon":false,"listed":true},{"key":"history","title":"Path","soon":false,"listed":true},{"key":"groups","title":"Groups","soon":true,"listed":false}],
+"screens":[{"trigger":"onboarding","feature":"live","title":"O","text":""},{"trigger":"first_friend","feature":"live","title":"F","text":""},{"trigger":"regular","feature":"live","title":"R","text":""},{"trigger":"expired","feature":"live","title":"E","text":""},{"trigger":"groups","feature":"groups","title":"G","text":""},{"trigger":"settings","feature":"live","title":"S","text":""}],
+"rules":{"pause_hours":48,"refusals":3,"long_pause_days":7,"days":[1,3,7,14,28]}}
+"""#
+private let shop = try! API.decoder().decode(Shop.self, from: Data(shopJSON.utf8))
+private let start = Date(timeIntervalSince1970: 1_800_000_000)
+private func hours(_ h: Double) -> Date { start.addingTimeInterval(h * 3600) }
+
+struct OfferTests {
+    @Test func pausesAndRefusals() {
+        var o = Offers(person: "me")
+        #expect(o.next(now: start, premium: true, friends: true, shop: shop) == nil) // never for those who paid
+        #expect(o.next(now: start, premium: false, friends: false, shop: shop) == "onboarding")
+        o.shown("onboarding", auto: true, now: start, limit: 3); o.closed(auto: true, now: start)
+        #expect(o.next(now: hours(47), premium: false, friends: true, shop: shop) == nil)
+        #expect(o.next(now: hours(49), premium: false, friends: true, shop: shop) == "first_friend")
+        o.shown("first_friend", auto: true, now: hours(49), limit: 3); o.closed(auto: true, now: hours(49))
+        o.opened(now: hours(100))
+        #expect(o.next(now: hours(100), premium: false, friends: false, shop: shop) == nil) // no friend yet: do not repeat
+        #expect(o.next(now: hours(100), premium: false, friends: true, shop: shop) == "regular")
+        o.shown("regular", auto: true, now: hours(100), limit: 3); o.closed(auto: true, now: hours(100))
+        // three refusals: a week of silence
+        for h in [130.0, 160, 190] { o.opened(now: hours(h)) }
+        #expect(o.next(now: hours(200), premium: false, friends: true, shop: shop) == nil)
+        #expect(o.next(now: hours(100 + 169), premium: false, friends: true, shop: shop) == "regular")
+        o.shown("regular", auto: true, now: hours(269), limit: 3)
+        #expect(o.refusals == 0)
+    }
+
+    @Test func activeDaysAreCountedOnce() {
+        var o = Offers(person: "me")
+        for h in [0.0, 1, 2] { o.opened(now: hours(h)) }
+        #expect(o.activeDays == 1)
+        o.opened(now: hours(30)); #expect(o.activeDays == 2)
+        o.usedDay = 1
+        o.used = ["onboarding", "first_friend"]
+        #expect(o.next(now: hours(30), premium: false, friends: true, shop: shop) == nil) // day 2 is not in the list
+    }
+
+    @Test func openingItYourselfIsNotARefusal() {
+        var o = Offers(person: "me")
+        o.shown("settings", auto: false, now: start, limit: 3); o.closed(auto: false, now: start)
+        #expect(o.refusals == 0 && o.used.isEmpty)
+    }
+
+    @Test func endOfSubscriptionIsToldOnceEachTime() {
+        var ended = shop; ended.expired = true
+        var o = Offers(person: "me")
+        #expect(o.next(now: start, premium: false, friends: true, shop: ended) == "expired")
+        o.shown("expired", auto: true, now: start, limit: 3)
+        #expect(o.next(now: hours(50), premium: false, friends: true, shop: ended) == "first_friend")
+        o.bought()
+        #expect(o.next(now: hours(50), premium: false, friends: true, shop: ended) == "expired")
+    }
+
+    @Test func screenListsItsOwnFeatureFirst() {
+        #expect(shop.list(for: shop.screen("groups")).map(\.key) == ["groups", "live", "history"])
+        #expect(shop.screen("places")?.title == "S")
+    }
+}
+
+@MainActor struct StepsTests {
+    private func signedIn(_ server: FakeServer, _ vault: MemoryVault = MemoryVault(), install: String = "A") async throws -> Session {
+        server.on("POST /v1/events", 204, "")
+        server.on("GET /v1/paywall?region=KZ&lang=ru", 200, shopJSON)
+        let s = Session(transport: server, vault: vault, install: install)
+        s.market = ("KZ", "ru")
+        await s.start()
+        if s.phase == .signedOut { try await s.signInForTest(provider: "apple", account: "x", name: "N") }
+        return s
+    }
+
+    @Test func offerIsRememberedAfterRestart() async throws {
+        let server = FakeServer(), vault = MemoryVault()
+        let s = try await signedIn(server, vault)
+        #expect(s.shop?.currency == "KZT" && s.offer() == "onboarding")
+        s.paywallShown("onboarding", auto: true); s.paywallClosed("onboarding", auto: true)
+        #expect(s.offer() == nil)
+        let again = try await signedIn(server, vault)
+        #expect(again.phase == .signedIn && again.offer() == nil)
+        await until("sent") { server.bodies("POST /v1/events").joined().contains("paywall_close") }
+    }
+
+    @Test func stepsWaitForConnectionAndAreSentOnce() async throws {
+        let server = FakeServer(), vault = MemoryVault()
+        let s = try await signedIn(server, vault)
+        await until("first") { server.bodies("POST /v1/events").joined().contains("signed_in") }
+        server.setOffline(true)
+        s.track("intro_done"); s.track("intro_done")
+        try await Task.sleep(for: .milliseconds(30))
+        server.setOffline(false)
+        let before = server.count("POST /v1/events")
+        s.track("app_open")
+        await until("later") { server.count("POST /v1/events") > before }
+        let last = server.bodies("POST /v1/events").last ?? ""
+        #expect(last.components(separatedBy: "intro_done").count == 2 && last.contains("app_open"))
+    }
+
+    @Test func newInstallationIsCountedAnew() async throws {
+        let server = FakeServer(), vault = MemoryVault()
+        _ = try await signedIn(server, vault, install: "A")
+        await until("first") { server.bodies("POST /v1/events").joined().contains("signed_in") }
+        let s = Session(transport: server, vault: vault, install: "B")
+        s.track("intro_done")
+        await until("second") { server.bodies("POST /v1/events").last?.contains(#""install":"b""#) == true }
+    }
+
+    @Test func pathNeedsPremium() async throws {
+        let server = FakeServer()
+        let s = try await signedIn(server)
+        server.on("GET /v1/friends/f/path", 402, #"{"error":"premium_required"}"#)
+        #expect(try await s.path(of: "f") == .paywall)
+        server.on("GET /v1/friends/f/path", 200, #"{"points":[{"lat":1,"lon":2,"at":"2026-12-23T10:00:00.5Z"}]}"#)
+        guard case .points(let p) = try await s.path(of: "f") else { Issue.record("no path"); return }
+        #expect(p.count == 1 && p[0].lon == 2)
+    }
+}

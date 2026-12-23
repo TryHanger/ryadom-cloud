@@ -1,0 +1,38 @@
+name: ryadom
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ryadom
+      POSTGRES_DB: ryadom
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run setup first, see README}
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ryadom"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+  server:
+    build: .
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      ADDR: ":8080"
+      DATABASE_URL: postgres://ryadom:${DB_PASSWORD}@db:5432/ryadom
+      CODE_SECRET: ${CODE_SECRET:?run setup first, see README}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DEV_MODE: ${DEV_MODE:-0}
+      DEV_APP_DIR: /prototype
+      APPLE_CLIENT_IDS: ${APPLE_CLIENT_IDS:-}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+    volumes: ["./settings.json:/settings.json:ro", "../prototype:/prototype:ro"]
+    # only this computer; change to "8080:8080" to test from a phone in the same Wi-Fi
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "/server", "health"]
+      interval: 5s
+      start_period: 10s
+      start_interval: 1s
+    restart: unless-stopped
+volumes:
+  db:

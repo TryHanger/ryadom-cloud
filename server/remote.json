@@ -1,0 +1,37 @@
+{
+  "limits": { "free_invites": 5, "premium_invites": 100, "max_friends": 100 },
+  "plans": ["week", "year", "life"],
+  "default_plan": "year",
+  "offer_hours": 48,
+  "regions": { "KZ": "KZT" },
+  "default_currency": "USD",
+  "prices": {
+    "KZT": { "week_first": 49900, "week": 1199900, "year": 1599000, "life": 2299000, "life_regular": 2999000 },
+    "USD": { "week_first": 99, "week": 999, "year": 2999, "life": 4499, "life_regular": 5999 }
+  },
+  "rules": { "pause_hours": 48, "refusals": 3, "long_pause_days": 7, "days": [1, 3, 7, 14, 28] },
+  "features": [
+    { "key": "live", "status": "on", "listed": true, "en": "Friends’ live location", "ru": "Друзья на карте вживую" },
+    { "key": "friends", "status": "on", "listed": true, "en": "Up to {premium} friends", "ru": "До {premium} друзей" },
+    { "key": "battery", "status": "on", "listed": true, "en": "Friends’ battery level", "ru": "Заряд телефона друзей" },
+    { "key": "search", "status": "on", "listed": true, "en": "Search by phone number", "ru": "Поиск по номеру" },
+    { "key": "history", "status": "on", "listed": true, "en": "Friends’ path for 24 hours", "ru": "Путь друзей за 24 часа" },
+    { "key": "places", "status": "soon", "listed": true, "en": "Places, arrivals and departures", "ru": "Места: кто пришёл и ушёл" },
+    { "key": "alerts", "status": "soon", "listed": false, "en": "Low battery alerts", "ru": "Сигнал, когда у друга садится телефон" },
+    { "key": "groups", "status": "soon", "listed": false, "en": "Groups of friends", "ru": "Группы друзей" }
+  ],
+  "screens": [
+    { "trigger": "onboarding", "on": true, "feature": "live", "title_en": "Your favorite people. Always close.", "title_ru": "Любимые люди всегда рядом", "text_en": "Stay connected with the people who matter most.", "text_ru": "Будьте на связи с теми, кто вам дорог." },
+    { "trigger": "first_friend", "on": true, "feature": "friends", "title_en": "One is here. Who’s next?", "title_ru": "Один уже рядом. Кто следующий?", "text_en": "Bring your family and friends onto one map.", "text_ru": "Соберите семью и друзей на одной карте." },
+    { "trigger": "friend_limit", "on": true, "feature": "friends", "title_en": "Bring everyone together", "title_ru": "Соберите всех своих", "text_en": "You’ve used all {free} free invitations. Premium opens up to {premium}.", "text_ru": "Бесплатных приглашений {free}, и все уже использованы. С Premium — до {premium}." },
+    { "trigger": "search", "on": true, "feature": "search", "title_en": "Find your people by number", "title_ru": "Найдите своих по номеру", "text_en": "Type a number and send a request in a moment.", "text_ru": "Введите номер, и запрос уйдёт сразу." },
+    { "trigger": "history", "on": true, "feature": "history", "title_en": "More than just now", "title_ru": "Не только сейчас", "text_en": "See the path of friends who share their location with you.", "text_ru": "Путь друзей, которые делятся с вами местоположением." },
+    { "trigger": "places", "on": true, "feature": "places", "title_en": "Close to every place", "title_ru": "Рядом с каждым местом", "text_en": "Home, school, work: know when everyone has arrived.", "text_ru": "Дом, учёба, работа: видно, что все на месте." },
+    { "trigger": "alerts", "on": true, "feature": "alerts", "title_en": "Always stay in touch", "title_ru": "Всегда на связи", "text_en": "Know when a friend’s phone is about to run out.", "text_ru": "Узнавайте, когда у друга заканчивается заряд." },
+    { "trigger": "groups", "on": true, "feature": "groups", "title_en": "Everyone in their own circle", "title_ru": "У каждого свой круг", "text_en": "Family, friends, classmates: separate groups on one map.", "text_ru": "Семья, друзья, однокурсники: отдельные группы на одной карте." },
+    { "trigger": "regular", "on": true, "feature": "friends", "title_en": "Keep everyone close", "title_ru": "Пусть все будут рядом", "text_en": "More friends on your map with Premium.", "text_ru": "Больше друзей на карте с Premium." },
+    { "trigger": "settings", "on": true, "feature": "live", "title_en": "Your favorite people. Always close.", "title_ru": "Любимые люди всегда рядом", "text_en": "Stay connected with the people who matter most.", "text_ru": "Будьте на связи с теми, кто вам дорог." },
+    { "trigger": "expired", "on": true, "feature": "friends", "title_en": "Bring Premium back", "title_ru": "Верните Premium", "text_en": "Your subscription has ended. Your friends are still here.", "text_ru": "Подписка закончилась. Друзья остались с вами." }
+  ],
+  "variants": [ { "key": "A", "weight": 100, "title_en": "", "title_ru": "", "default_plan": "" } ]
+}

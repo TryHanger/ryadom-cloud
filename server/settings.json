@@ -1,0 +1,9 @@
+{
+  "free_invites": 1,
+  "premium_invites": 20,
+  "max_friends": 100,
+  "invite_ttl_hours": 24,
+  "stale_after_minutes": 180,
+  "plans": ["week", "year", "life"],
+  "default_plan": "year"
+}
