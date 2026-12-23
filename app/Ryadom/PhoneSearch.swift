@@ -35,7 +35,7 @@ struct PhoneSearchPage: View {
             let typing = g.safeAreaInsets.bottom > 100 // the keyboard: the button must stay above it
             ScrollView {
                 VStack(spacing: 0) {
-                    if !size.isAccessibilitySize { PopScene(kind: .find).padding(.bottom, -26).frame(minHeight: (typing ? 56 : 130) + g.safeAreaInsets.top, maxHeight: .infinity) }
+                    if !size.isAccessibilitySize { PopScene(kind: .find).padding(.bottom, -26).frame(minHeight: (typing ? 20 : 130) + g.safeAreaInsets.top, maxHeight: .infinity) }
                     VStack(alignment: .leading, spacing: 12) {
                         if !session.phoneRequests.isEmpty { requests }
                         Text(L("Find a person by phone number")).title(28)

@@ -239,7 +239,7 @@ final class ScreensTests: XCTestCase {
         steady(app); shot("se-08-paywall"); tap(app.buttons["close-offer"])
         tap(app.buttons.matching(identifier: "friend").element(boundBy: 0)); shot("se-09-friend"); tap(app.buttons["close"])
         tap(app.buttons["phone-search"]); shot("se-10-search"); tap(app.textFields["search-number"]); shot("se-11-search-typing")
-        XCTAssertLessThanOrEqual(app.buttons["search"].frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "the button is above the keyboard")
+        XCTAssertLessThanOrEqual(app.buttons["search"].frame.maxY, app.keyboards.firstMatch.frame.minY - 20, "the button is above the keyboard")
     }
 
     /// Every quickly typed letter must stay, with and without the dash.
