@@ -68,5 +68,53 @@ func (s *Server) friendPath(r *http.Request) (any, error) {
 		return nil, err
 	}
 	slices.Reverse(list)
-	return map[string]any{"points": append([]pathPoint{}, list...)}, nil
+	return map[string]any{"points": append([]pathPoint{}, list...), "stops": findStops(list)}, nil
+}
+
+const (
+	stopRadius = 100              // metres: around a building
+	stopTime   = 10 * time.Minute // shorter is a traffic light or a shop on the way
+	leftNear   = 1000             // metres: the next point is that close, so the person was here until about then
+)
+
+type stop struct {
+	Lat  float64   `json:"lat"`
+	Lon  float64   `json:"lon"`
+	From time.Time `json:"from"`
+	To   time.Time `json:"to"`
+}
+
+// findStops: the phone is silent while nobody moves, so a stay is a long pause before a point nearby.
+// After a pause that ends far away nobody knows when the person left, and no time is invented.
+// The last place is not a stop: the person may still be there.
+func findStops(p []pathPoint) []stop {
+	out := []stop{}
+	for i := 0; i < len(p); {
+		j, at, longest := i+1, i, time.Duration(0)
+		for ; j < len(p) && metres(p[i].Lat, p[i].Lon, p[j].Lat, p[j].Lon) <= stopRadius; j++ {
+			if d := p[j].At.Sub(p[j-1].At); d > longest {
+				at, longest = j-1, d
+			}
+		}
+		if j == len(p) {
+			break
+		}
+		left := p[j-1].At
+		if way := metres(p[j-1].Lat, p[j-1].Lon, p[j].Lat, p[j].Lon); way <= leftNear {
+			// the way to the next point took time too, count it as a walk
+			if t := p[j].At.Add(-time.Duration(way / 1.2 * float64(time.Second))); t.After(left) {
+				left = t
+			}
+			if left.Sub(p[j-1].At) > longest {
+				at = j - 1
+			}
+		}
+		if left.Sub(p[i].At) < stopTime {
+			i++
+			continue
+		}
+		out = append(out, stop{p[at].Lat, p[at].Lon, p[i].At, left})
+		i = j
+	}
+	return out
 }

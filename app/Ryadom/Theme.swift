@@ -11,6 +11,9 @@ extension Color {
     /// The drawn city on the page about the path.
     static let land = pair(0xF2EFFD, 0x17122F), block = pair(0xE2DCF7, 0x221B47), road = pair(0xFFFFFF, 0x3A3170), mainRoad = pair(0xFFE680, 0x6B5E2E)
     static let water = pair(0x86C8FF, 0x1C4B80), park = pair(0x9FE0AC, 0x1F5144)
+    static let accentSoft = pair(0xE1E5FF, 0x2C2768)
+    /// The same in both themes: the logo, the Premium mark, the dark label on pictures.
+    static let lemon = Color(hex: 0xFFE14A), night = Color(hex: 0x1A1440)
     /// My own colour, the same in both themes.
     static let mine = Color(hex: 0x2B3FE0)
 

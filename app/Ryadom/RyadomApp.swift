@@ -40,7 +40,7 @@ struct Selling: Identifiable, Equatable { var trigger: String, auto = false; var
     var path: [Page] = []
     var selling: Selling?
     /// The friend's path drawn on the map.
-    var trail: (friend: String, points: [PathPoint])?
+    var trail: (friend: String, day: DayPath)?
     var selected: String? { didSet { if trail != nil, trail?.friend != selected { trail = nil } } }
     var toast: String?
     /// Counters that the phone answers with a light tap.
@@ -126,8 +126,8 @@ struct Selling: Identifiable, Equatable { var trigger: String, auto = false; var
         await run {
             switch try await self.session.path(of: id) {
             case .paywall: self.sell("history")
-            case .points(let p) where p.count < 2: self.say(L("No path yet. It appears when your friend moves"))
-            case .points(let p): if self.selected == id { self.trail = (id, p) }
+            case .path(let p) where p.points.count < 2: self.say(L("No path yet. It appears when your friend moves"))
+            case .path(let p): if self.selected == id { self.trail = (id, p) }
             }
         }
     }
@@ -158,6 +158,11 @@ struct Selling: Identifiable, Equatable { var trigger: String, auto = false; var
         }
     }
 
+    func restore() async {
+        guard session.phase == .signedIn else { say(L("Sign in first, then restore")); return }
+        await run { try await session.loadMe(); say(session.me?.premium == true ? L("Premium is on") : L("No purchases found"), good: session.me?.premium == true) }
+    }
+
     func invite() async {
         await run {
             switch try await self.session.myInvite() {
@@ -178,7 +183,7 @@ func words(for error: any Error) -> String {
     case "already_friends": L("You’re already friends")
     case "too_many_requests": L("Too often. Wait a little")
     case "too_many_friends": L("Friend limit reached")
-    case "bad_phone": L("Enter the full number with country code")
+    case "bad_phone": L("Enter the full number")
     case "phone_taken": L("This number belongs to another account")
     case "bad_name": L("Enter a name")
     case "bad_email": L("Check the email")
@@ -198,7 +203,7 @@ struct RootView: View {
         ZStack {
             Color.ground.ignoresSafeArea()
             switch session.phase {
-            case .starting: ProgressView()
+            case .starting: Splash()
             case .signedOut: Welcome()
             case .signedIn:
                 if session.me?.name.isEmpty == true { NameScreen() }

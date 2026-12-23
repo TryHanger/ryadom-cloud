@@ -5,12 +5,6 @@ public struct PhoneNumber: Equatable, Sendable {
     /// Only digits, with the country code.
     public private(set) var digits: String
 
-    /// What to show in an empty field: "+7 " in Kazakhstan and Russia, "+" where the code is not known.
-    public static func start(region: String) -> String {
-        guard let code = codes.first(where: { $0.regions.contains(region) })?.code else { return "+" }
-        return "+\(code) "
-    }
-
     /// `region` helps with numbers written the local way: 8 701… or 701….
     public init(_ text: String, region: String = "") {
         let plus = text.contains("+")
@@ -40,24 +34,30 @@ public struct PhoneNumber: Equatable, Sendable {
         return c.length < 15 ? digits.count == c.length : digits.count >= 10
     }
 
+    /// Only when the number itself says it: Kazakhstan and Russia share a code.
+    var region: String? {
+        guard Self.country(digits)?.code == "7" else { return nil }
+        return digits.hasPrefix("76") || digits.hasPrefix("77") ? "KZ" : digits.count > 1 ? "RU" : nil
+    }
+
     /// Flag of the country, nil while it is not clear.
     public var flag: String? {
         guard let c = Self.country(digits) else { return nil }
         var region = c.regions[0]
         if c.code == "7" {
-            guard digits.count > 1 else { return nil }
-            region = digits.hasPrefix("76") || digits.hasPrefix("77") ? "KZ" : "RU"
+            guard let known = self.region else { return nil }
+            region = known
         }
         if c.code == "1" { return nil } // several countries share it
-        return String(String.UnicodeScalarView(region.unicodeScalars.compactMap { UnicodeScalar(0x1F1E6 + $0.value - 65) }))
+        return PhoneCountry.flag(region)
     }
 
-    private struct Country { var code: String, regions: [String], length = 15, groups = [3, 3, 9] }
+    struct Country { var code: String, regions: [String], length = 15, groups = [3, 3, 9] }
 
-    private static func country(_ d: String) -> Country? { codes.first { d.hasPrefix($0.code) } }
+    static func country(_ d: String) -> Country? { codes.first { d.hasPrefix($0.code) } }
 
     /// The markets of the app first; any other number works too, only without a flag.
-    private static let codes: [Country] = [
+    static let codes: [Country] = [
         .init(code: "7", regions: ["KZ", "RU"], length: 11, groups: [3, 3, 2, 2]),
         .init(code: "1", regions: ["US", "CA"], length: 11, groups: [3, 3, 4]),
         .init(code: "375", regions: ["BY"], length: 12, groups: [2, 3, 2, 2]),
@@ -82,4 +82,79 @@ public struct PhoneNumber: Equatable, Sendable {
         .init(code: "91", regions: ["IN"], length: 12, groups: [5, 5]),
         .init(code: "86", regions: ["CN"], length: 13, groups: [3, 4, 4]),
     ]
+}
+
+/// One line of the country list next to the number.
+public struct PhoneCountry: Hashable, Identifiable, Sendable {
+    public var region: String
+    public var code: String
+    public var id: String { region }
+    public var flag: String { Self.flag(region) }
+    /// "000 000 00 00": how many digits are expected.
+    public var example: String {
+        guard let c = PhoneNumber.country(code) else { return "" }
+        var left = c.length - c.code.count
+        return c.groups.map { n in let k = min(n, left); left -= k; return String(repeating: "0", count: k) }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    static func flag(_ region: String) -> String {
+        String(String.UnicodeScalarView(region.unicodeScalars.compactMap { UnicodeScalar(0x1F1E6 + $0.value - 65) }))
+    }
+
+    /// The markets of the app go first.
+    public static let all: [PhoneCountry] = {
+        let first = ["KZ", "RU", "UZ", "KG", "BY", "US"]
+        let list = PhoneNumber.codes.flatMap { c in c.regions.map { PhoneCountry(region: $0, code: c.code) } }
+        return first.compactMap { r in list.first { $0.region == r } } + list.filter { !first.contains($0.region) }
+    }()
+
+    public static func home(region: String) -> PhoneCountry { all.first { $0.region == region } ?? all[0] }
+}
+
+/// The number as two parts: the country is chosen from the list, only the rest is typed.
+public struct PhoneEntry: Equatable, Sendable {
+    /// nil: a country that is not in the list, the whole number is typed with its plus.
+    public private(set) var country: PhoneCountry?
+    /// What the text field shows.
+    public private(set) var rest = ""
+
+    private let home: String
+
+    public init(region: String) { home = region; country = .home(region: region) }
+
+    /// The whole number for the server, empty while nothing is typed.
+    public var number: String { country.map { rest.isEmpty ? "" : "+" + $0.code + rest.filter(\.isNumber) } ?? rest }
+    public var isComplete: Bool { PhoneNumber(number).isComplete }
+
+    public mutating func choose(_ c: PhoneCountry?) { country = c; rest = c == nil ? "+" : "" }
+
+    /// The new text of the field. `pasted`: many characters at once, so it may be a whole number.
+    public mutating func type(_ text: String, pasted: Bool = false) {
+        let digits = text.filter { $0.isASCII && $0.isNumber }
+        if country == nil, !text.contains("+") { type("+" + digits, pasted: pasted); return }
+        if text.contains("+") || pasted && digits.count > 9 {
+            let whole = PhoneNumber(text, region: country?.region ?? home)
+            let found = PhoneNumber.country(whole.digits)
+            if let c = found, text.contains("+") || c.code == country?.code || digits.count > room && whole.isComplete {
+                if country?.code != c.code {
+                    country = PhoneCountry.all.first { $0.code == c.code && $0.region == home } ?? PhoneCountry.all.first { $0.code == c.code }
+                }
+                if let region = whole.region, region != country?.region { country = .home(region: region) }
+                set(String(whole.digits.dropFirst(c.code.count)))
+                return
+            }
+            if text.contains("+") { country = nil; rest = whole.text; return } // not in the list, still works
+        }
+        set(digits)
+    }
+
+    /// How many digits fit after the country code.
+    private var room: Int { country.map { c in (PhoneNumber.country(c.code)?.length ?? 15) - c.code.count } ?? 15 }
+
+    private mutating func set(_ digits: String) {
+        guard let country else { return }
+        var d = digits
+        if country.code == "7", d.hasPrefix("87") || d.hasPrefix("89") { d.removeFirst() } // 8 701… out of habit
+        rest = String(PhoneNumber("+" + country.code + d).text.dropFirst(country.code.count + 1)).trimmingCharacters(in: .whitespaces)
+    }
 }

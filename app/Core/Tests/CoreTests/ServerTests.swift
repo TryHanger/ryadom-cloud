@@ -61,8 +61,8 @@ private struct RealServer: Transport {
         try await anna.buyForTest(plan: "week", trigger: "history")
         #expect(anna.me?.premium == true && anna.offer() == nil)
         for lat in [10.01, 10.02, 10.03] { await max.moved(to: Point(lat: lat, lon: 20, accuracy: 8, capturedAt: .now)) }
-        guard case .points(let path) = try await anna.path(of: friend.id) else { Issue.record("no path"); return }
-        #expect(!path.isEmpty && path.allSatisfy { $0.lon == 20 }) // quick steps are thinned out before sending
+        guard case .path(let day) = try await anna.path(of: friend.id) else { Issue.record("no path"); return }
+        #expect(!day.points.isEmpty && day.points.allSatisfy { $0.lon == 20 }) // quick steps are thinned out before sending
         guard case .code = try await anna.myInvite() else { Issue.record("premium did not help"); return }
 
         try await anna.save(name: "Anna B", email: "")

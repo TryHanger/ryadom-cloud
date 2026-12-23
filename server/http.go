@@ -110,6 +110,21 @@ func (s *Server) private(h handler) http.HandlerFunc {
 	})
 }
 
+// open works before sign-in; me(r).UserID is empty then. A wrong token is still refused.
+func (s *Server) open(h handler) http.HandlerFunc {
+	signedIn := s.private(h)
+	anyone := s.public(func(r *http.Request) (any, error) {
+		return h(r.WithContext(context.WithValue(r.Context(), ctxKey{}, caller{})))
+	})
+	return func(w http.ResponseWriter, r *http.Request) {
+		if bearer(r) != "" {
+			signedIn(w, r)
+		} else {
+			anyone(w, r)
+		}
+	}
+}
+
 func (s *Server) routes() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /healthz", s.public(func(r *http.Request) (any, error) { return none{}, s.db.Ping(r.Context()) }))
@@ -144,7 +159,7 @@ func (s *Server) routes() http.Handler {
 	m.HandleFunc("GET /v1/invites", s.private(s.listInvites))
 	m.HandleFunc("POST /v1/invites", s.private(s.createInvite))
 	m.HandleFunc("DELETE /v1/invites/{id}", s.private(s.deleteInvite))
-	m.HandleFunc("POST /v1/invites/preview", s.private(s.previewInvite))
+	m.HandleFunc("POST /v1/invites/preview", s.open(s.previewInvite))
 	m.HandleFunc("POST /v1/invites/accept", s.private(s.acceptInvite))
 	m.HandleFunc("POST /v1/phone-search", s.private(s.phoneSearch))
 	m.HandleFunc("GET /v1/phone-requests", s.private(s.listPhoneRequests))
@@ -155,7 +170,7 @@ func (s *Server) routes() http.Handler {
 
 	m.HandleFunc("GET /v1/ws", s.websocket)
 
-	m.HandleFunc("GET /v1/paywall", s.private(s.paywall))
+	m.HandleFunc("GET /v1/paywall", s.open(s.paywall))
 	m.HandleFunc("POST /v1/events", s.public(s.postEvents))
 	s.adminRoutes(m)
 

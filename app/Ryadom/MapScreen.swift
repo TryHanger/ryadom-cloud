@@ -43,7 +43,7 @@ struct MapScreen: View {
         .onChange(of: session.friends.count) { Task { await app.offer() } }
         .onChange(of: session.shop == nil) { Task { await app.offer() } }
         .onChange(of: chosen?.location == nil) { _, hidden in if hidden { app.trail = nil } } // the friend stopped sharing
-        .onChange(of: app.trail?.points) { _, p in if let p { show(p.map { Point(lat: $0.lat, lon: $0.lon, accuracy: 0, capturedAt: $0.at) }) } else { fit() } }
+        .onChange(of: app.trail?.day.points) { _, p in if let p { show(p.map { Point(lat: $0.lat, lon: $0.lon, accuracy: 0, capturedAt: $0.at) }) } else { fit() } }
         .sensoryFeedback(.selection, trigger: app.selected)
         .alert(L("Stay visible when the app is closed"), isPresented: $askAlways) {
             Button(L("Continue")) { app.location.askAlways() }
@@ -66,27 +66,37 @@ struct MapScreen: View {
         // a tap on a friend chooses them, a tap on the empty map lets go
         return Map(position: $camera, selection: $app.selected) {
             if let trail = app.trail {
-                MapPolyline(coordinates: trail.points.map { .init(latitude: $0.lat, longitude: $0.lon) })
-                    .stroke(Color.person(trail.friend), style: .init(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                if let first = trail.points.first {
-                    Annotation(L("Start"), coordinate: .init(latitude: first.lat, longitude: first.lon)) {
-                        Text(first.at.formatted(date: .omitted, time: .shortened)).font(.custom("Geologica-SemiBold", fixedSize: 13)).padding(.horizontal, 9).padding(.vertical, 4)
-                            .background(Color.card, in: .capsule).overlay { Capsule().strokeBorder(Color.person(trail.friend), lineWidth: 2) }.foregroundStyle(Color.ink)
-                    }
-                    .annotationTitles(.hidden)
+                let way = trail.day.points.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }, color = Color.person(trail.friend)
+                MapPolyline(coordinates: way).stroke(.white, style: .init(lineWidth: 11, lineCap: .round, lineJoin: .round))
+                MapPolyline(coordinates: way).stroke(color, style: .init(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                if let first = trail.day.points.first, trail.day.stops.first?.from != first.at {
+                    Annotation(L("Start"), coordinate: way[0], anchor: .bottom) { WayMark(time: clock(first.at), place: L("Start"), color: color) }.annotationTitles(.hidden)
+                }
+                ForEach(trail.day.stops) { s in
+                    Annotation(clock(s.from), coordinate: .init(latitude: s.lat, longitude: s.lon), anchor: .bottom) { StopMark(stop: s, color: color) }.annotationTitles(.hidden)
                 }
             } else if let me = session.myPoint, let to = chosen?.location {
-                // MapKit draws a gradient line in one colour, so the thread is made of short pieces
-                ForEach(0..<16, id: \.self) { i in
-                    MapPolyline(coordinates: [between(me, to, i), between(me, to, i + 1)])
-                        .stroke(Color(UIColor(Color.accent).mixed(with: UIColor(.person(chosen?.id ?? "")), by: CGFloat(i) / 15)), style: .init(lineWidth: 6, lineCap: .round))
-                }
+                // dots mean distance, a solid line is only for a way that was really passed
+                MapPolyline(coordinates: [me.coordinate, to.coordinate])
+                    .stroke(Color.person(chosen?.id ?? ""), style: .init(lineWidth: 5, lineCap: .round, dash: [0.1, 11]))
             }
             if let p = chosen?.location, p.approximate {
                 MapCircle(center: p.coordinate, radius: max(p.accuracy, 300)).foregroundStyle(Color.person(chosen?.id ?? "").opacity(0.18))
             }
             if let me = session.myPoint {
                 Annotation(L("You"), coordinate: me.coordinate) { MeDot(on: session.visibility == .visible) }.annotationTitles(.hidden)
+            }
+            if session.friendsLoaded, session.friends.isEmpty, let me = session.myPoint {
+                ForEach([(0.0011, -0.0016), (0.0014, 0.0017)], id: \.0) { up, right in // empty places next to me
+                    Annotation(L("Invite"), coordinate: .init(latitude: me.lat + up, longitude: me.lon + right / max(0.2, cos(me.lat * .pi / 180)))) {
+                        AsyncButton { await app.invite() } label: {
+                            Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(Color.accent).frame(width: 54, height: 54).background(Color.card.opacity(0.85), in: .circle)
+                                .overlay { Circle().strokeBorder(Color.accent, style: .init(lineWidth: 3, dash: [7, 6])) }
+                        }
+                        .buttonStyle(.press).accessibilityLabel(L("Invite"))
+                    }
+                    .annotationTitles(.hidden)
+                }
             }
             ForEach(session.friends) { f in
                 if let p = f.location {
@@ -101,11 +111,6 @@ struct MapScreen: View {
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
         .mapControls {}
-    }
-
-    private func between(_ a: Point, _ b: Point, _ i: Int) -> CLLocationCoordinate2D {
-        let k = Double(i) / 16
-        return .init(latitude: a.lat + (b.lat - a.lat) * k, longitude: a.lon + (b.lon - a.lon) * k)
     }
 
     private func fitOnce() {
@@ -136,41 +141,71 @@ struct MapScreen: View {
 
     private var top: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
-                let on = session.visibility == .visible
-                AsyncButton {
-                    if session.permission != true { app.location.askAlways(); return }
-                    let now = session.me?.sharing != true
-                    await app.run {
-                        try await session.setSharing(now)
-                        app.say(now ? L("Friends can see you again") : L("Your location is hidden from everyone"), good: true)
+            HStack(spacing: 10) {
+                Button { app.go(.phoneSearch) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold))
+                        Text(L("Search by number")).font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: on ? "eye" : "eye.slash").foregroundStyle(on ? Color.live : .ground).contentTransition(.symbolEffect(.replace))
-                        Text(on ? L("Friends can see you") : L("You’re hidden"))
-                    }
-                    .font(.subheadline.weight(.semibold)).padding(.horizontal, 16).frame(minHeight: 48)
-                    .foregroundStyle(on ? Color.ink : .ground)
-                    .modifier(Pill(on: on))
+                    .foregroundStyle(Color.ink).padding(.horizontal, 18).frame(minHeight: 50).contentShape(.capsule).floating(.capsule)
                 }
-                .buttonStyle(.press).accessibilityIdentifier("visibility")
-                Spacer()
-                round("magnifyingglass", L("Search by phone number")) { app.go(.phoneSearch) }.accessibilityIdentifier("phone-search")
-                    .overlay(alignment: .topTrailing) {
-                        if !session.phoneRequests.isEmpty {
-                            Circle().fill(Color.danger).frame(width: 11, height: 11).allowsHitTesting(false)
-                        }
-                    }
+                .buttonStyle(.press).accessibilityIdentifier("phone-search")
+                .overlay(alignment: .topTrailing) {
+                    if !session.phoneRequests.isEmpty { Circle().fill(Color.danger).frame(width: 12, height: 12).offset(x: -10, y: 2).allowsHitTesting(false).accessibilityHidden(true) }
+                }
                 round("slider.horizontal.3", L("Settings")) { app.go(.settings) }.accessibilityIdentifier("settings")
             }
+            if chosen == nil {
+                HStack(spacing: 10) {
+                    visibility
+                    Spacer(minLength: 0)
+                    if session.me?.premium == false {
+                        Button { app.sell("settings") } label: {
+                            Label { Text(verbatim: "Premium") } icon: { Image(systemName: "star.fill").imageScale(.small) }
+                                .font(.subheadline.weight(.semibold)).lineLimit(1).padding(.horizontal, 15).frame(minHeight: 44)
+                                .foregroundStyle(Color.night).background(Color.lemon, in: .capsule).shadow(color: .night.opacity(0.18), radius: 9, y: 4)
+                        }
+                        .buttonStyle(.press).accessibilityIdentifier("premium")
+                    }
+                }
+            }
             if session.visibility == .noPermission {
-                note(L("Location is off, so you’re not on the map.")) { Button(L("Turn on")) { app.location.askAlways() }.font(.footnote.weight(.semibold)).underline().frame(minHeight: 32) }
-            } else if !session.online {
-                note(L("No internet. The map will update when you’re back online.")) { EmptyView() }
+                StatusCard(icon: "location.slash", title: L("Location is off"), text: L("Friends can’t see you. You can still see them.")) {
+                    Button(L("Turn on")) { app.location.askAlways() }
+                }
+            } else if let since = session.offlineSince {
+                StatusCard(icon: "wifi.slash", title: L("No internet"), text: L("Showing locations as of \(clock(since)). We’ll update when you’re back online.")) {
+                    AsyncButton(L("Try again")) { if await app.run({ try await session.loadFriends() }) { session.deactivate(); session.activate() } }
+                }
             }
         }
         .padding(.horizontal, 16).padding(.top, 8)
+        .animation(calm ? nil : .snappy, value: app.selected)
+    }
+
+    private var visibility: some View {
+        let on = session.visibility == .visible
+        return AsyncButton {
+            if session.permission != true { app.location.askAlways(); return }
+            let now = session.me?.sharing != true
+            await app.run {
+                try await session.setSharing(now)
+                app.say(now ? L("Friends can see you again") : L("Your location is hidden from everyone"), good: true)
+            }
+        } label: {
+            HStack(spacing: 8) {
+                if on, session.offlineSince != nil, let at = session.sentAt {
+                    Image(systemName: "clock"); Text(L("Friends see you as of \(clock(at))"))
+                } else {
+                    Image(systemName: on ? "eye" : "eye.slash").foregroundStyle(on ? Color.live : .ground).contentTransition(.symbolEffect(.replace))
+                    Text(on ? L("Friends can see you") : L("You’re hidden"))
+                }
+            }
+            .font(.subheadline.weight(.semibold)).lineLimit(size.isAccessibilitySize ? 2 : 1).padding(.horizontal, 15).frame(minHeight: 44)
+            .foregroundStyle(on ? Color.ink : .ground)
+            .modifier(Pill(on: on))
+        }
+        .buttonStyle(.press).accessibilityIdentifier("visibility")
     }
 
     private struct Pill: ViewModifier {
@@ -180,14 +215,8 @@ struct MapScreen: View {
         }
     }
 
-    private func note<B: View>(_ text: String, @ViewBuilder button: () -> B) -> some View {
-        VStack(alignment: .leading, spacing: 0) { Text(text).font(.footnote); button() }
-            .padding(.horizontal, 15).padding(.vertical, 11).foregroundStyle(Color.ground)
-            .background(Color.ink, in: .rect(cornerRadius: 17)).padding(.trailing, 62)
-    }
-
     private func round(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(Color.ink).frame(width: 48, height: 48).contentShape(.circle).floating(.circle) }
+        Button(action: action) { Image(systemName: icon).font(.system(size: 19, weight: .medium)).foregroundStyle(Color.ink).frame(width: 50, height: 50).contentShape(.circle).floating(.circle) }
             .buttonStyle(.press).accessibilityLabel(label)
     }
 
@@ -229,6 +258,59 @@ private struct Pull: ViewModifier {
                     let way = v.predictedEndTranslation.height
                     if way > 100 { down() } else if way < -60 { up() }
                 })
+    }
+}
+
+func clock(_ at: Date) -> String { at.formatted(date: .omitted, time: .shortened) }
+
+/// How fresh the point is. Not on the map, only in the list and in the card.
+private struct Fresh: View {
+    @Environment(Session.self) private var session
+    var friend: Friend
+    var card = false
+    var body: some View {
+        if let at = friend.location?.capturedAt {
+            // a point grows old by itself, so look at the clock from time to time
+            TimelineView(.periodic(from: .now, by: 30)) { t in
+                let old = session.state(of: friend, now: t.date) == .stale, now = !old && session.offlineSince == nil && t.date.timeIntervalSince(at) < 180
+                let ago = at.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+                let words = old ? card ? L("Last seen here \(seenText(at))") : seenText(at) : session.offlineSince != nil ? L("As of \(clock(at))") : now ? L("Now") : card ? L("Updated \(ago)") : ago
+                if card {
+                    HStack(spacing: 6) { Circle().fill(now ? Color.live : .quiet).frame(width: 8, height: 8); Text(words) }.accessibilityElement(children: .combine).accessibilityIdentifier("fresh")
+                } else { Text(words).foregroundStyle(now ? Color.live : .quiet) }
+            }
+        }
+    }
+}
+
+/// A dot on the way with its time and place above.
+private struct WayMark: View {
+    var time: String
+    var place: String
+    var color: Color
+    var body: some View {
+        VStack(spacing: 3) {
+            VStack(spacing: 0) {
+                Text(time).font(.system(size: 13, weight: .bold)).foregroundStyle(Color.ink)
+                if !place.isEmpty { Text(place).font(.system(size: 11.5)).foregroundStyle(Color.quiet) }
+            }
+            .lineLimit(1).frame(maxWidth: 130).fixedSize().padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Color.card.shadow(.drop(color: .night.opacity(0.2), radius: 4, y: 2)), in: .rect(cornerRadius: 12))
+            Circle().fill(.white).frame(width: 10, height: 10).padding(4).background(color, in: .circle)
+        }
+        .offset(y: 9) // the dot, not its lower edge, is the place
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct StopMark: View {
+    @Environment(AppState.self) private var app
+    var stop: Stop
+    var color: Color
+    var body: some View {
+        let p = Point(lat: stop.lat, lon: stop.lon, accuracy: 0, capturedAt: stop.from)
+        WayMark(time: clock(stop.from) + "–" + clock(stop.to), place: app.places.names[PlaceNames.key(p)] ?? "", color: color)
+            .task(id: PlaceNames.key(p)) { await app.places.find(p) }
     }
 }
 
@@ -289,34 +371,51 @@ private struct FriendList: View {
         VStack(spacing: 0) {
             Button { open.toggle() } label: { Capsule().fill(Color.hairline).frame(width: 38, height: 5).frame(maxWidth: .infinity, minHeight: 24).contentShape(.rect) }
                 .buttonStyle(.press).accessibilityLabel(L("Collapse or expand the list"))
-            HStack {
-                Text(L("Friends")).title(23)
-                Spacer()
-                AsyncButton { await app.invite() } label: { Label(L("Invite"), systemImage: "plus").font(.subheadline.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 44).background(Color.accent, in: .capsule).foregroundStyle(Color.onAccent) }
-                    .buttonStyle(.press).accessibilityIdentifier("invite")
-            }
-            if open {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(session.friends) { row($0) }
-                        if session.friends.isEmpty, session.friendsLoaded {
-                            VStack(spacing: 14) {
-                                ThreadLine(from: session.myAvatar(46), waiting: true)
-                                Text(L("No one here yet. Invite your first friend for free.")).foregroundStyle(Color.quiet).multilineTextAlignment(.center)
-                            }
-                            .padding(.vertical, 14)
-                        } else if session.friends.isEmpty {
-                            HStack(spacing: 10) { Spinner(); Text(L("Loading friends…")) }.foregroundStyle(Color.quiet).frame(maxWidth: .infinity, minHeight: 66)
-                        }
-                        Button(L("Enter a friend’s code")) { app.go(.code) }.buttonStyle(.main(.text))
-                    }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                }
-                .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize).frame(height: min(height, limit))
-            }
+            if session.friends.isEmpty, session.friendsLoaded { first } else { list }
         }
         .padding(.horizontal, 22).padding(.top, 4).padding(.bottom, 14)
         .panel(.card)
+    }
+
+    @ViewBuilder private var first: some View {
+        Text(L("Who’s first?")).title(26).frame(maxWidth: .infinity, alignment: .leading)
+        if open {
+            let columns = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            columns {
+                AsyncButton { await app.invite() } label: { way("square.and.arrow.up", L("Send an invitation"), premium: false) }.accessibilityIdentifier("invite")
+                Button { app.go(.phoneSearch) } label: { way("magnifyingglass", L("Find by phone number"), premium: session.me?.premium != true) }.accessibilityIdentifier("first-search")
+            }
+            .buttonStyle(.press).padding(.top, 12)
+            Button(L("I have a friend’s code")) { app.go(.code) }.buttonStyle(.main(.text)).padding(.top, 4)
+        }
+    }
+
+    private func way(_ icon: String, _ title: String, premium: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.accent).frame(height: 28); Spacer(minLength: 0); if premium { PremiumTag() } }
+            Text(title).font(.callout.weight(.semibold)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 42, alignment: .bottomLeading)
+        }
+        .padding(15).foregroundStyle(Color.ink).background(Color.accentSoft, in: .rect(cornerRadius: 24))
+    }
+
+    @ViewBuilder private var list: some View {
+        HStack {
+            Text(L("Friends")).title(23)
+            Spacer()
+            AsyncButton { await app.invite() } label: { Label(L("Invite"), systemImage: "plus").font(.subheadline.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 44).background(Color.accent, in: .capsule).foregroundStyle(Color.onAccent) }
+                .buttonStyle(.press).accessibilityIdentifier("invite")
+        }
+        if open {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(session.friends) { row($0) }
+                    if session.friends.isEmpty { HStack(spacing: 10) { Spinner(); Text(L("Loading friends…")) }.foregroundStyle(Color.quiet).frame(maxWidth: .infinity, minHeight: 66) }
+                    Button(L("Enter a friend’s code")) { app.go(.code) }.buttonStyle(.main(.text))
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            }
+            .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize).frame(height: min(height, limit))
+        }
     }
 
     private func row(_ f: Friend) -> some View {
@@ -325,7 +424,11 @@ private struct FriendList: View {
                 Ringed(avatar: session.avatar(f, 42), gap: 2.5)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(f.name).font(.headline)
-                    PlaceText(friend: f).font(.subheadline).foregroundStyle(Color.quiet)
+                    HStack(spacing: 0) {
+                        if f.location != nil { Fresh(friend: f).layoutPriority(1); Text(verbatim: " · ").layoutPriority(1) }
+                        PlaceText(friend: f)
+                    }
+                    .font(.subheadline).foregroundStyle(Color.quiet)
                 }
                 .lineLimit(size.isAccessibilitySize ? 2 : 1).frame(maxWidth: .infinity, alignment: .leading)
                 if let p = f.location {
@@ -350,38 +453,37 @@ private struct FriendCard: View {
 
     var body: some View {
         let distance = session.myPoint.flatMap { a in friend.location.map { distanceText(a.distance(to: $0)) } } ?? ""
-        VStack(alignment: .leading, spacing: 14) {
+        let shown = app.trail != nil
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(friend.name).title(23)
                     PlaceText(friend: friend)
-                    if let p = friend.location { BatteryLabel(point: p).font(.subheadline).padding(.top, 1) }
-                    if friend.location?.approximate == true { Text(L("Sharing approximate location")) }
+                    HStack(spacing: 14) {
+                        Fresh(friend: friend, card: true)
+                        if let p = friend.location { BatteryLabel(point: p) }
+                    }
+                    .font(.subheadline)
+                    if friend.location?.approximate == true { Text(L("Sharing approximate location")).font(.subheadline) }
                 }
                 .foregroundStyle(Color.ink)
                 Spacer()
                 Button { app.selected = nil } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).background(Color.card, in: .circle) }
                     .buttonStyle(.press).accessibilityLabel(L("Close")).accessibilityIdentifier("close")
             }
-            ThreadLine(from: session.myAvatar(56), to: session.avatar(friend, 56), middle: distance, waiting: distance.isEmpty, ground: tint)
-                .accessibilityHidden(distance.isEmpty).accessibilityElement(children: .ignore).accessibilityLabel(distance)
-            // a point grows old by itself, so look at the clock from time to time
-            TimelineView(.periodic(from: .now, by: 30)) { t in
-                if session.state(of: friend, now: t.date) == .stale, let at = friend.location?.capturedAt {
-                    Label(L("Last seen here \(seenText(at))"), systemImage: "clock").font(.subheadline)
-                }
+            if !shown { // the way needs the room on the map
+                ThreadLine(from: session.myAvatar(52), to: session.avatar(friend, 52), middle: distance, waiting: distance.isEmpty, ground: tint)
+                    .accessibilityHidden(distance.isEmpty).accessibilityElement(children: .ignore).accessibilityLabel(distance)
             }
+            if friend.location != nil, session.shop?.has("history") == true { history(shown) }
             let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 8))
             row {
                 if friend.location == nil {
-                    AsyncButton { await ask() } label: { tile("bell", L("Ask to share"), .accent, .onAccent) }
+                    AsyncButton { await ask() } label: { small("bell", L("Ask to share"), .accent, .onAccent) }
                 } else {
-                    Button(action: center) { tile("mappin.and.ellipse", L("Show on map"), .accent, .onAccent) }
+                    Button(action: center) { small("mappin.and.ellipse", L("Show on map"), .card, .ink) }
                 }
-                if friend.location != nil, session.shop?.has("history") == true {
-                    AsyncButton { await app.showTrail(friend.id) } label: { tile("point.topleft.down.to.point.bottomright.curvepath", app.trail == nil ? L("Path") : L("Hide path"), .card, .ink) }.accessibilityIdentifier("history")
-                }
-                Button { app.go(.manage(friend.id)) } label: { tile("slider.horizontal.3", L("Manage"), .card, .ink) }.accessibilityIdentifier("manage")
+                Button { app.go(.manage(friend.id)) } label: { small("slider.horizontal.3", L("Manage"), .card, .ink) }.accessibilityIdentifier("manage")
             }
             .buttonStyle(.press)
             ServerToggle(title: L("Share my location"), sub: session.visibility == .visible ? "" : L("Right now no one can see you"), isOn: friend.iShare) { on in
@@ -392,6 +494,29 @@ private struct FriendCard: View {
         .panel(tint)
     }
 
+    private func history(_ shown: Bool) -> some View {
+        AsyncButton { await app.showTrail(friend.id) } label: {
+            HStack(spacing: 13) {
+                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath").font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).frame(width: 46, height: 46).background(Color.person(friend.id), in: .rect(cornerRadius: 15))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(shown ? L("Hide path") : L("Path")).font(.headline)
+                    Text(about ?? L("Last 24 hours")).font(.subheadline).foregroundStyle(Color.quiet)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if session.me?.premium != true { PremiumTag() } else if !shown { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.quiet) }
+            }
+            .multilineTextAlignment(.leading).padding(9).padding(.trailing, 6).background(Color.card, in: .rect(cornerRadius: 24)).contentShape(.rect)
+        }
+        .buttonStyle(.press).accessibilityIdentifier("history")
+    }
+
+    /// The shown way in words.
+    private var about: String? {
+        guard let day = app.trail?.day, let first = day.points.first else { return nil }
+        let start = clock(first.at)
+        return day.stops.isEmpty ? L("Started at \(start)") : L("Started at \(start), stops: \(String(day.stops.count))")
+    }
+
     private var tint: Color { Color(UIColor(.card).mixed(with: UIColor(.person(friend.id)), by: 0.15)) }
 
     private func ask() async {
@@ -400,16 +525,16 @@ private struct FriendCard: View {
         } catch { app.say(words(for: error)) }
     }
 
-    private func tile(_ icon: String, _ title: String, _ back: Color, _ front: Color) -> some View {
-        VStack(alignment: .leading, spacing: 9) { Image(systemName: icon).font(.title3).frame(height: 24); Text(title).font(.callout.weight(.semibold)).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7) }
-            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).padding(.horizontal, 13).padding(.vertical, 13)
-            .foregroundStyle(front).background(back, in: .rect(cornerRadius: 24))
+    private func small(_ icon: String, _ title: String, _ back: Color, _ front: Color) -> some View {
+        Label(title, systemImage: icon).font(.callout.weight(.semibold)).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, minHeight: 50).padding(.horizontal, 10)
+            .foregroundStyle(front).background(back, in: .rect(cornerRadius: 22))
     }
 }
 
 /// "at 14:20" today, "21 December, 14:20" before.
 func seenText(_ at: Date) -> String {
-    let time = at.formatted(date: .omitted, time: .shortened)
+    let time = clock(at)
     return Calendar.current.isDateInToday(at) ? L("at \(time)") : at.formatted(.dateTime.day().month(.wide)) + ", " + time
 }
 

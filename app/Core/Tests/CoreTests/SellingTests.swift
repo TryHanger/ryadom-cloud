@@ -62,14 +62,15 @@ struct OfferTests {
 
     @Test func screenListsItsOwnFeatureFirst() {
         #expect(shop.list(for: shop.screen("groups")).map(\.key) == ["groups", "live", "history"])
-        #expect(shop.screen("places")?.title == "S")
+        #expect(shop.screen("places")?.title == "S" && shop.screen("onboarding_love")?.title == "O")
+        #expect(Shop.monthly(1999000) == 166600 && Shop.monthly(3999) == 333)
     }
 }
 
 @MainActor struct StepsTests {
     private func signedIn(_ server: FakeServer, _ vault: MemoryVault = MemoryVault(), install: String = "A") async throws -> Session {
         server.on("POST /v1/events", 204, "")
-        server.on("GET /v1/paywall?region=KZ&lang=ru", 200, shopJSON)
+        server.on("GET /v1/paywall?region=KZ&lang=ru&install=\(install.lowercased())", 200, shopJSON)
         let s = Session(transport: server, vault: vault, install: install)
         s.market = ("KZ", "ru")
         await s.start()
@@ -112,13 +113,59 @@ struct OfferTests {
         await until("second") { server.bodies("POST /v1/events").last?.contains(#""install":"b""#) == true }
     }
 
+    /// The first launch: prices, a purchase, and only then the account.
+    @Test func paidBeforeSigningIn() async throws {
+        let server = FakeServer(), vault = MemoryVault()
+        server.on("POST /v1/events", 204, "")
+        server.on("GET /v1/paywall?region=KZ&lang=ru&install=a", 200, shopJSON)
+        var s = Session(transport: server, vault: vault, install: "A")
+        s.market = ("KZ", "ru")
+        await s.start()
+        #expect(s.phase == .signedOut)
+        await s.loadShop()
+        #expect(s.shop?.currency == "KZT")
+        s.paywallShown("onboarding_love", auto: true)
+        try await s.buyForTest(plan: "year", trigger: "onboarding_love")
+        #expect(s.paidPlan == "year" && server.count("POST /dev/premium") == 0)
+        s = Session(transport: server, vault: vault, install: "A") // the app was closed on the way
+        s.market = ("KZ", "ru")
+        await s.start()
+        #expect(s.paidPlan == "year")
+        server.on("POST /dev/premium", 200, FakeServer.me(premium: true))
+        try await s.signInForTest(provider: "apple", account: "x", name: "N")
+        #expect(s.me?.premium == true && s.paidPlan == nil && server.count("POST /dev/premium") == 1)
+    }
+
+    @Test func offerSeenBeforeSigningInDoesNotRepeat() async throws {
+        let server = FakeServer()
+        server.on("POST /v1/events", 204, "")
+        server.on("GET /v1/paywall?region=KZ&lang=ru&install=a", 200, shopJSON)
+        let s = Session(transport: server, vault: MemoryVault(), install: "A")
+        s.market = ("KZ", "ru")
+        await s.start(); await s.loadShop()
+        s.paywallShown("onboarding_far", auto: true); s.paywallClosed("onboarding_far", auto: true)
+        try await s.signInForTest(provider: "apple", account: "x", name: "N")
+        #expect(s.offer() == nil && s.offer(now: .now.addingTimeInterval(50 * 3600)) == nil)
+    }
+
+    @Test func invitedPersonIsNotOfferedAtOnce() async throws {
+        let server = FakeServer()
+        let s = try await signedIn(server)
+        #expect(s.offer() == "onboarding")
+        s.postponeOffers()
+        #expect(s.offer() == nil)
+    }
+
     @Test func pathNeedsPremium() async throws {
         let server = FakeServer()
         let s = try await signedIn(server)
         server.on("GET /v1/friends/f/path", 402, #"{"error":"premium_required"}"#)
         #expect(try await s.path(of: "f") == .paywall)
         server.on("GET /v1/friends/f/path", 200, #"{"points":[{"lat":1,"lon":2,"at":"2026-12-23T10:00:00.5Z"}]}"#)
-        guard case .points(let p) = try await s.path(of: "f") else { Issue.record("no path"); return }
-        #expect(p.count == 1 && p[0].lon == 2)
+        guard case .path(let p) = try await s.path(of: "f") else { Issue.record("no path"); return }
+        #expect(p.points.count == 1 && p.points[0].lon == 2 && p.stops.isEmpty) // a server without stops works too
+        server.on("GET /v1/friends/f/path", 200, #"{"points":[],"stops":[{"lat":1,"lon":2,"from":"2026-12-23T10:00:00Z","to":"2026-12-23T10:40:00Z"}]}"#)
+        guard case .path(let q) = try await s.path(of: "f") else { Issue.record("no stops"); return }
+        #expect(q.stops.count == 1 && q.stops[0].to.timeIntervalSince(q.stops[0].from) == 2400)
     }
 }

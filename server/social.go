@@ -315,13 +315,17 @@ func (s *Server) deleteInvite(r *http.Request) (any, error) {
 }
 
 func (s *Server) allowGuess(r *http.Request) bool {
-	return s.limits.Allow("code:"+me(r).UserID, 20, time.Hour) && s.limits.Allow("code-ip:"+clientIP(r), 100, time.Hour)
+	my := me(r).UserID // empty before sign-in: then only the address counts
+	return (my == "" || s.limits.Allow("code:"+my, 20, time.Hour)) && s.limits.Allow("code-ip:"+clientIP(r), 100, time.Hour)
 }
 
 // findInvite treats wrong, expired, own and blocked codes alike, so nothing can be learned from the answer.
 const findInvite = `SELECT i.id::text, i.inviter_id::text, i.shares FROM invites i WHERE i.code_hash = $1 AND i.expires_at > now() AND i.inviter_id <> $2
 	AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.user_id = i.inviter_id AND b.blocked_id = $2) OR (b.user_id = $2 AND b.blocked_id = i.inviter_id))`
 
+const nobody = "00000000-0000-0000-0000-000000000000"
+
+// previewInvite also answers before sign-in: "Kate invites you to the map" is the first thing an invited person sees.
 func (s *Server) previewInvite(r *http.Request) (any, error) {
 	var in struct {
 		Code string `json:"code"`
@@ -332,11 +336,15 @@ func (s *Server) previewInvite(r *http.Request) (any, error) {
 	if !s.allowGuess(r) {
 		return nil, errRate
 	}
+	my := me(r).UserID
+	if my == "" {
+		my = nobody
+	}
 	var out struct {
 		Name   string `json:"name"`
 		Avatar []byte `json:"avatar"` // base64 JPEG or null
 	}
-	err := s.db.QueryRow(r.Context(), `SELECT u.name, u.avatar FROM (`+findInvite+`) i JOIN users u ON u.id = i.inviter_id::uuid`, s.hashInvite(in.Code), me(r).UserID).Scan(&out.Name, &out.Avatar)
+	err := s.db.QueryRow(r.Context(), `SELECT u.name, u.avatar FROM (`+findInvite+`) i JOIN users u ON u.id = i.inviter_id::uuid`, s.hashInvite(in.Code), my).Scan(&out.Name, &out.Avatar)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fail(404, "bad_code")
 	}

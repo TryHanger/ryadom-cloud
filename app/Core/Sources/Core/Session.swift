@@ -8,6 +8,8 @@ public struct Profile: Codable, Equatable, Sendable {
     public var hasAvatar: Bool
     public var sharing: Bool
     public var premium: Bool
+    /// nil without Premium and when it is for good.
+    public var premiumUntil: Date?
     public var invitesUsed: Int
     public var invitesLimit: Int
     /// My confirmed number; nil if I signed in another way. Nobody else gets it.
@@ -17,7 +19,7 @@ public struct Profile: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, email, sharing, premium, phone
-        case phoneSearch = "phone_search"
+        case phoneSearch = "phone_search", premiumUntil = "premium_until"
         case hasAvatar = "has_avatar", invitesUsed = "invites_used", invitesLimit = "invites_limit"
     }
 }
@@ -95,6 +97,12 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     public private(set) var avatars: [String: Data] = [:]
     public private(set) var settings = Settings(freeInvites: 1, premiumInvites: 20, maxFriends: 100, staleAfterMinutes: 180, plans: ["week", "year", "life"], defaultPlan: "year")
     public private(set) var online = true
+    /// When the connection was lost: everything on the map is as of then.
+    public private(set) var offlineSince: Date?
+    /// The time of my last point that reached the server.
+    public private(set) var sentAt: Date?
+    /// Paid before signing in: the plan waits for the account.
+    public private(set) var paidPlan: String?
     public private(set) var myPoint: Point?
     /// iPhone lets the app know where it is. nil until the person has been asked.
     public private(set) var permission: Bool?
@@ -126,6 +134,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
         self.pause = pause
         let id = install.lowercased(), old = vault.read("diary").flatMap { try? API.decoder().decode(Diary.self, from: $0) }
         diary = old?.install == id ? old! : Diary(install: id)
+        paidPlan = vault.read("paid").map { String(decoding: $0, as: UTF8.self) }
     }
 
     public var visibility: Visibility { .mine(sharing: me?.sharing ?? false, permission: permission ?? false) }
@@ -194,6 +203,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
         phase = .signedIn
         try await loadMe()
         track("signed_in")
+        if let paidPlan { try? await buyForTest(plan: paidPlan, trigger: "onboarding") }
         await hideWithoutPermission()
         try await loadFriends()
         await loadShop()
@@ -215,6 +225,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
         await client.setTokens(nil)
         vault.write("invite", nil)
         outbox = Outbox(sharing: false)
+        sentAt = nil
         me = nil; friends = []; phoneRequests = []; phoneViews = []; friendsLoaded = false; avatars = [:]; incoming = nil; notice = nil; savedCode = nil; shop = nil; charge = nil
         phase = .signedOut
     }
@@ -320,6 +331,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
             do {
                 let _: Empty = try await guarded { try await self.client.call("PUT", "/v1/me/location", p) }
                 outbox.delivered(p)
+                sentAt = p.capturedAt
                 charge = p.battery.map { Charge(battery: $0, charging: p.charging ?? false) }
             } catch let e as APIError where e.code == "sharing_off" {
                 outbox.setSharing(false) // turned off on another device
@@ -466,10 +478,10 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
 
     /// Always asked anew: the friend may have hidden a moment ago.
     public func path(of id: String) async throws -> PathResult {
-        struct Answer: Decodable, Sendable { var points: [PathPoint] }
+        struct Answer: Decodable, Sendable { var points: [PathPoint], stops: [Stop]? }
         do {
             let a: Answer = try await guarded { try await self.client.call("GET", "/v1/friends/\(id)/path") }
-            return .points(a.points)
+            return .path(DayPath(points: a.points, stops: a.stops ?? []))
         } catch let e as APIError where e.code == "premium_required" {
             return .paywall
         }
@@ -477,17 +489,21 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
 
     // MARK: subscription
 
+    /// Also before signing in: the first screen with prices is a part of the first launch.
     public func loadShop() async {
-        guard phase == .signedIn else { return }
-        let new: Shop? = try? await guarded { try await self.client.call("GET", "/v1/paywall?region=\(self.market.region)&lang=\(self.market.lang)") }
-        if phase == .signedIn, let new { shop = new }
+        let before = phase
+        guard before != .starting else { return }
+        let new: Shop? = try? await guarded { try await self.client.call("GET", "/v1/paywall?region=\(self.market.region)&lang=\(self.market.lang)&install=\(self.diary.install)") }
+        if phase == before, let new { shop = new }
     }
 
     private var offers: Offers {
         get {
             let id = me?.id ?? ""
             let old = vault.read("offers").flatMap { try? API.decoder().decode(Offers.self, from: $0) }
-            return old?.person == id ? old! : Offers(person: id)
+            guard var old, old.person == id || old.person.isEmpty else { return Offers(person: id) }
+            old.person = id // seen before signing in: the same person
+            return old
         }
         set { vault.write("offers", try? API.encoder().encode(newValue)) }
     }
@@ -500,6 +516,9 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
         if o != offers { offers = o }
         return o.next(now: now, premium: me.premium, friends: !friends.isEmpty, shop: shop)
     }
+
+    /// Someone came by a friend's invitation: first the friend, the purchase screen may come another day.
+    public func postponeOffers(now: Date = .now) { offers.shown("onboarding", auto: true, now: now, limit: .max) }
 
     public func paywallShown(_ trigger: String, auto: Bool, now: Date = .now) {
         offers.shown(trigger, auto: auto, now: now, limit: shop?.rules.refusals ?? 3)
@@ -542,8 +561,15 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
 
     /// Stand-in for the App Store. The server answers it only in test mode.
     public func buyForTest(plan: String, trigger: String = "") async throws {
+        guard phase == .signedIn else {
+            paidPlan = plan
+            vault.write("paid", Data(plan.utf8))
+            return
+        }
         try await apply(guarded { try await self.client.call("POST", "/dev/premium", ["plan": plan]) })
         guard me?.premium == true else { return }
+        paidPlan = nil
+        vault.write("paid", nil)
         offers.bought()
         track("purchased", trigger: trigger, plan: plan)
     }
@@ -610,7 +636,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     }
 
     private func listen() async {
-        var attempt = 0.0
+        var attempt = 0.0, lost: Date?
         while !Task.isCancelled, phase == .signedIn, let stream = await client.live() {
             do {
                 for try await signal in stream {
@@ -618,6 +644,8 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
                     case .opened:
                         attempt = 0
                         online = true
+                        lost = nil
+                        offlineSince = nil
                         outbox.networkReturned()
                         await flush()
                         try? await loadFriends()
@@ -629,6 +657,8 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
             } catch {}
             if Task.isCancelled { return }
             online = false
+            lost = lost ?? .now
+            if attempt >= 2 { offlineSince = offlineSince ?? lost } // a blink of the network is not worth a message
             await pause(min(15, 0.5 * pow(2, attempt)))
             attempt += 1
             if Task.isCancelled { return }

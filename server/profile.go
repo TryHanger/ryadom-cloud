@@ -37,8 +37,9 @@ type profile struct {
 	HasAvatar    bool       `json:"has_avatar"`
 	Sharing      bool       `json:"sharing"`
 	Premium      bool       `json:"premium"`
-	Phone        *string    `json:"phone"`        // shown only to the owner
-	PhoneSearch  bool       `json:"phone_search"` // anyone with Premium who knows the number sees my point
+	PremiumUntil *time.Time `json:"premium_until"` // null without Premium and for the lifetime plan
+	Phone        *string    `json:"phone"`         // shown only to the owner
+	PhoneSearch  bool       `json:"phone_search"`  // anyone with Premium who knows the number sees my point
 	LastSentAt   *time.Time `json:"location_at"`
 	InvitesUsed  int        `json:"invites_used"`
 	InvitesLimit int        `json:"invites_limit"`
@@ -46,11 +47,11 @@ type profile struct {
 
 func (s *Server) getMe(r *http.Request) (any, error) {
 	var p profile
-	err := s.db.QueryRow(r.Context(), `SELECT u.id::text, name, email, avatar IS NOT NULL, sharing, COALESCE(premium_until > now(), false), l.captured_at,
+	err := s.db.QueryRow(r.Context(), `SELECT u.id::text, name, email, avatar IS NOT NULL, sharing, COALESCE(premium_until > now(), false), CASE WHEN premium_until > now() AND premium_until < 'infinity' THEN premium_until END, l.captured_at,
 			(SELECT replace(subject, 'dev:', '') FROM identities WHERE user_id = u.id AND provider = 'phone' ORDER BY subject LIMIT 1), phone_search,
 			(SELECT count(*) FROM friendships WHERE user_id = u.id AND invited)
 		FROM users u LEFT JOIN locations l ON l.user_id = u.id WHERE u.id = $1`, me(r).UserID).
-		Scan(&p.ID, &p.Name, &p.Email, &p.HasAvatar, &p.Sharing, &p.Premium, &p.LastSentAt, &p.Phone, &p.PhoneSearch, &p.InvitesUsed)
+		Scan(&p.ID, &p.Name, &p.Email, &p.HasAvatar, &p.Sharing, &p.Premium, &p.PremiumUntil, &p.LastSentAt, &p.Phone, &p.PhoneSearch, &p.InvitesUsed)
 	p.InvitesLimit = s.inviteLimit(p.Premium)
 	return p, err
 }

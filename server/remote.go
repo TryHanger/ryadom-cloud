@@ -65,8 +65,6 @@ type Screen struct {
 	Feature string `json:"feature"` // goes first in the list
 	TitleEn string `json:"title_en"`
 	TitleRu string `json:"title_ru"`
-	TextEn  string `json:"text_en"`
-	TextRu  string `json:"text_ru"`
 }
 
 // Variant of an A/B test. Empty fields keep the common value; the title replaces the one of "onboarding" and "settings".
@@ -83,7 +81,7 @@ var firstRemote []byte
 
 var (
 	allPlans    = []string{"week", "year", "life"}
-	allTriggers = []string{"onboarding", "first_friend", "friend_limit", "search", "history", "places", "alerts", "groups", "regular", "settings", "expired"}
+	allTriggers = []string{"onboarding", "onboarding_love", "onboarding_family", "onboarding_friends", "onboarding_far", "first_friend", "friend_limit", "search", "history", "places", "alerts", "groups", "regular", "settings", "expired"}
 	allFeatures = []string{"live", "friends", "battery", "search", "history", "places", "alerts", "groups"}
 	currencyRe  = regexp.MustCompile(`^[A-Z]{3}$`)
 	regionRe    = regexp.MustCompile(`^[A-Z]{2}$`)
@@ -128,8 +126,8 @@ func (c *Remote) check() error {
 		seen["f"+f.Key] = true
 	}
 	for _, s := range c.Screens {
-		if seen["s"+s.Trigger] || !slices.Contains(allTriggers, s.Trigger) || !seen["f"+s.Feature] || bad(s.TitleEn, 80) || bad(s.TitleRu, 80) || len([]rune(s.TextEn)) > 160 || len([]rune(s.TextRu)) > 160 {
-			return errors.New("Экран " + s.Trigger + ": заголовок до 80 знаков, текст до 160, на двух языках")
+		if seen["s"+s.Trigger] || !slices.Contains(allTriggers, s.Trigger) || !seen["f"+s.Feature] || bad(s.TitleEn, 80) || bad(s.TitleRu, 80) {
+			return errors.New("Экран " + s.Trigger + ": заголовок до 80 знаков, на двух языках")
 		}
 		seen["s"+s.Trigger] = true
 	}
@@ -156,14 +154,14 @@ func subset(a, b []string) bool {
 	return !slices.ContainsFunc(a, func(x string) bool { return !slices.Contains(b, x) })
 }
 
-// variant is the same for one person every time.
-func (c *Remote) variant(user string) Variant {
+// variant is the same every time for one installation: the screen is first shown before there is an account.
+func (c *Remote) variant(who string) Variant {
 	total := 0
 	for _, v := range c.Variants {
 		total += v.Weight
 	}
 	h := fnv.New32a()
-	_, _ = h.Write([]byte("paywall:" + user))
+	_, _ = h.Write([]byte("paywall:" + who))
 	n := int(h.Sum32() % uint32(total))
 	for _, v := range c.Variants {
 		if n -= v.Weight; n < 0 {
@@ -228,35 +226,49 @@ type screenOut struct {
 	Trigger string `json:"trigger"`
 	Feature string `json:"feature"`
 	Title   string `json:"title"`
-	Text    string `json:"text"`
+	Text    string `json:"text"` // always empty: installed older versions of the app do not open without it
 }
 
-// paywall gives the app everything the purchase screen shows: `?region=KZ&lang=ru`.
+// paywall gives the app everything the purchase screen shows: `?region=KZ&lang=ru&install=…`. Works before sign-in too.
 func (s *Server) paywall(r *http.Request) (any, error) {
 	c := s.remote.Load()
 	if c == nil {
 		return nil, fail(503, "not_ready")
 	}
-	my := me(r).UserID
-	var started time.Time
-	var expired bool
-	err := s.db.QueryRow(r.Context(), `UPDATE users SET offer_started_at = COALESCE(offer_started_at, now()) WHERE id = $1
-		RETURNING offer_started_at, COALESCE(premium_until <= now() AND premium_until > '-infinity', false)`, my).Scan(&started, &expired)
-	if err != nil {
-		return nil, err
-	}
-	cur, ok := c.Regions[strings.ToUpper(r.URL.Query().Get("region"))]
+	q, my := r.URL.Query(), me(r).UserID
+	cur, ok := c.Regions[strings.ToUpper(q.Get("region"))]
 	if !ok {
 		cur = c.DefaultCurrency
 	}
-	ends := started.Add(time.Duration(c.OfferHours) * time.Hour).UTC()
-	return c.show(my, cur, r.URL.Query().Get("lang") == "ru", ends, time.Now().Before(ends), expired), nil
+	who := q.Get("install")
+	if !uuidRe.MatchString(who) {
+		who = my
+	}
+	v := view{who: who, currency: cur, ru: q.Get("lang") == "ru", limited: c.OfferHours > 0}
+	if my == "" {
+		return c.show(v), nil // the timer belongs to the account: here the same price without it
+	}
+	var started time.Time
+	err := s.db.QueryRow(r.Context(), `UPDATE users SET offer_started_at = COALESCE(offer_started_at, now()) WHERE id = $1
+		RETURNING offer_started_at, COALESCE(premium_until <= now() AND premium_until > '-infinity', false)`, my).Scan(&started, &v.expired)
+	if err != nil {
+		return nil, err
+	}
+	v.ends = started.Add(time.Duration(c.OfferHours) * time.Hour).UTC()
+	v.limited = time.Now().Before(v.ends)
+	return c.show(v), nil
 }
 
-func (c *Remote) show(user, currency string, ru bool, ends time.Time, limited, expired bool) map[string]any {
-	p, v := c.Prices[currency], c.variant(user)
+type view struct {
+	who, currency        string
+	ru, limited, expired bool
+	ends                 time.Time // zero before sign-in
+}
+
+func (c *Remote) show(to view) map[string]any {
+	p, v := c.Prices[to.currency], c.variant(to.who)
 	pick := func(en, rus string) string {
-		if ru {
+		if to.ru {
 			en = rus
 		}
 		return strings.NewReplacer("{free}", strconv.Itoa(c.Limits.FreeInvites), "{premium}", strconv.Itoa(c.Limits.PremiumInvites)).Replace(en)
@@ -270,7 +282,9 @@ func (c *Remote) show(user, currency string, ru bool, ends time.Time, limited, e
 			plans = append(plans, planOut{ID: id, Price: p.Year, Save: saving(p.Year, p.Week*52)})
 		case "life":
 			o := planOut{ID: id, Price: p.LifeRegular}
-			if limited && p.Life < p.LifeRegular {
+			if to.limited && to.ends.IsZero() {
+				o.Price = p.Life
+			} else if to.limited && p.Life < p.LifeRegular {
 				o = planOut{ID: id, Price: p.Life, Instead: p.LifeRegular, Save: saving(p.Life, p.LifeRegular), EndsHere: true}
 			}
 			plans = append(plans, o)
@@ -289,18 +303,18 @@ func (c *Remote) show(user, currency string, ru bool, ends time.Time, limited, e
 			continue
 		}
 		title := pick(w.TitleEn, w.TitleRu)
-		if t := pick(v.TitleEn, v.TitleRu); t != "" && (w.Trigger == "onboarding" || w.Trigger == "settings") {
+		if t := pick(v.TitleEn, v.TitleRu); t != "" && (strings.HasPrefix(w.Trigger, "onboarding") || w.Trigger == "settings") {
 			title = t
 		}
-		screens = append(screens, screenOut{w.Trigger, w.Feature, title, pick(w.TextEn, w.TextRu)})
+		screens = append(screens, screenOut{w.Trigger, w.Feature, title, ""})
 	}
 	plan := c.DefaultPlan
 	if v.DefaultPlan != "" {
 		plan = v.DefaultPlan
 	}
-	out := map[string]any{"currency": currency, "plans": plans, "default_plan": plan, "features": features, "screens": screens, "rules": c.Rules, "expired": expired, "offer_ends_at": nil}
-	if limited {
-		out["offer_ends_at"] = ends.Truncate(time.Second)
+	out := map[string]any{"currency": to.currency, "plans": plans, "default_plan": plan, "features": features, "screens": screens, "rules": c.Rules, "expired": to.expired, "offer_ends_at": nil}
+	if to.limited && !to.ends.IsZero() {
+		out["offer_ends_at"] = to.ends.Truncate(time.Second)
 	}
 	return out
 }

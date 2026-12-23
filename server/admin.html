@@ -91,18 +91,18 @@ summary{cursor:pointer;color:var(--accent);min-height:32px}
 #note{margin-bottom:12px;font-size:14px}
 .phone{width:320px;border-radius:40px;overflow:hidden;background:var(--app);border:7px solid #1A1440;font-size:13.5px;line-height:1.32}
 @media(prefers-color-scheme:dark){.phone{border-color:#4A3F8A}}
-.phone svg.map{display:block;width:100%;height:96px;background:var(--pop)}
+.phone svg.map{display:block;width:100%;height:130px;background:var(--pop)}
 .phone .in-app{padding:14px 15px 16px;display:grid;gap:12px}
 .phone h3{font:600 23px/1.12 var(--display);letter-spacing:-.035em;text-align:center;text-wrap:balance;overflow-wrap:anywhere}
-.phone .txt{text-align:center;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
-.phone ul{list-style:none;padding:0;display:grid;gap:6px}.phone li{display:flex;gap:9px;align-items:center}.phone li span{flex:1}
+.phone ul{list-style:none;padding:0;display:grid;gap:6px}.phone li{display:flex;gap:9px;align-items:center}.phone li span{flex:1;font-weight:600}
 .phone li::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);margin:0 5px}
-.phone li b{color:var(--live)}.phone li em{font-style:normal;font-weight:600;font-size:12px;background:var(--soft);border-radius:10px;padding:1px 8px}
-.plan{border:0;width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:var(--appcard);border-radius:18px;padding:7px 13px;min-height:52px;cursor:pointer}
-.plan+.plan{margin-top:7px}.plan small{display:block;font-size:11.5px;color:var(--muted)}.plan small.tiny{font-size:9px}
-.plan b{font-weight:600}.plan .sum{text-align:right;white-space:nowrap}.plan .sum b{font:600 17px/1.2 var(--display);letter-spacing:-.03em}
+.phone li em{font-style:normal;font-weight:600;font-size:12px;background:var(--soft);border-radius:10px;padding:1px 8px}
+.plan{border:2px solid var(--line);width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:var(--appcard);border-radius:18px;padding:7px 13px;min-height:52px;cursor:pointer}
+.plan+.plan{margin-top:7px}.plan small{display:block;font-size:11px;color:var(--muted)}.plan>span{flex:1;min-width:0}
+.plan i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none}.plan[aria-pressed=true] i{border:6px solid var(--accent)}
+.plan b{font-weight:600}.plan .sum{font:600 17px/1.2 var(--display);letter-spacing:-.03em;white-space:nowrap}
 .plan mark{background:#FFE14A;color:#1A1440;border-radius:9px;padding:1px 6px;font-size:11.5px;font-weight:700;margin-left:5px;white-space:nowrap}
-.plan[aria-pressed=true]{background:var(--accent);color:var(--on)}.plan[aria-pressed=true] small{color:inherit;opacity:.88}
+.plan[aria-pressed=true]{border-color:var(--accent)}.phone .terms{text-align:center;font-size:12px;margin:-4px 0 0}
 .buy{background:var(--accent);color:var(--on);border-radius:24px;min-height:46px;display:grid;place-items:center;font-weight:600;font-size:15px}
 
 #login{max-width:340px;margin:18vh auto;padding:0 20px;display:grid;gap:16px}
@@ -152,8 +152,8 @@ addEventListener('beforeunload',e=>{if(cfg&&dirty())e.preventDefault()})
 
 /* words */
 const T={app_open:'Открыли приложение',intro_done:'Прошли знакомство',signed_in:'Вошли в аккаунт',location_allowed:'Разрешили геолокацию',invite_shared:'Позвали друга',friend_added:'Появился первый друг',paywall_view:'Увидели экран покупки',paywall_buy:'Нажали «Купить»',purchased:'Купили'}
-const S={onboarding:'После знакомства',first_friend:'После первого друга',friend_limit:'Закончились приглашения',search:'Поиск по номеру',history:'Кнопка «История»',places:'Кнопка «Места»',alerts:'Кнопка «Уведомления»',groups:'Кнопка «Группы»',regular:'По дням активности',settings:'Раздел Premium в настройках',expired:'Подписка закончилась','':'Не указано'}
-const AUTO=['onboarding','first_friend','regular','expired']
+const S={onboarding:'Первый запуск',onboarding_love:'Первый запуск: любимый человек',onboarding_family:'Первый запуск: семья',onboarding_friends:'Первый запуск: друзья',onboarding_far:'Первый запуск: родные далеко',first_friend:'После первого друга',friend_limit:'Закончились приглашения',search:'Поиск по номеру',history:'Кнопка «История»',places:'Кнопка «Места»',alerts:'Кнопка «Уведомления»',groups:'Кнопка «Группы»',regular:'По дням активности',settings:'Раздел Premium в настройках',expired:'Подписка закончилась','':'Не указано'}
+const AUTO=['onboarding','onboarding_love','onboarding_family','onboarding_friends','onboarding_far','first_friend','regular','expired']
 const P={week:'Неделя',year:'Год',life:'Навсегда'}
 const CUR={KZT:'Тенге',USD:'Доллары'}
 const share=(a,b)=>b?Math.round(a/b*100)+'%':'–'
@@ -198,9 +198,9 @@ const views={
   const pay=(title,rows,name)=>part(title,rows.length?table(['','Показы','Люди','Закрытия','Нажали «Купить»','Купили','Доля покупок'],rows.map(r=>[name(r.key),r.views,r.people,r.closes,r.taps,r.purchases,share(r.purchases,r.people)])):hint('За этот срок экран покупки никто не видел.'))
   return[head('Статистика',seg([7,30,90].map(x=>[x,x+' дней']),days,x=>{days=x;draw()},'За какой срок')),
    h('div',{className:'figures'},num(first,'новых за '+days+' дней'),num(s.totals.users,'аккаунтов всего'),num(s.totals.with_friends,'с друзьями'),num(s.totals.premium,'с Premium сейчас')),
-   part('Путь новых людей до покупки',s.funnel.map(f=>h('div',{className:'step'},h('span',{},T[f.name]),h('i',{style:'width:'+(first?Math.min(100,f.people/first*100):0)+'%'}),h('b',{},String(f.people)),h('span',{},share(f.people,first))))),
+   part('Путь новых людей',s.funnel.map(f=>h('div',{className:'step'},h('span',{},T[f.name]),h('i',{style:'width:'+(first?Math.min(100,f.people/first*100):0)+'%'}),h('b',{},String(f.people)),h('span',{},share(f.people,first))))),
    h('div',{className:'pair'},chart('Новые люди по дням','new'),chart('Активные люди по дням','active')),
-   pay('Экран покупки: откуда открыли',s.by_trigger,k=>S[k]||k),pay('Экран покупки: варианты A/B',s.by_variant,k=>k?'Вариант '+k:'До входа в аккаунт'),
+   pay('Экран покупки: откуда открыли',s.by_trigger,k=>S[k]||k),pay('Экран покупки: варианты A/B',s.by_variant,k=>k?'Вариант '+k:'Старая версия приложения'),
    h('div',{className:'pair'},
     h('section',{},h('h2',{},'Возвращаются в приложение'),table(['Через','Людей было','Вернулись','Доля'],s.retention.map(r=>[r.day+' дн.',r.people,r.returned,share(r.returned,r.people)]))),
     h('section',{},h('h2',{},'Какие тарифы покупают'),s.by_plan.length?table(['Тариф','Купили'],s.by_plan.map(r=>[P[r.key]||r.key||'Не указан',r.purchases])):hint('За этот срок покупок не было.'))),
@@ -226,7 +226,7 @@ const views={
    h('div',{},h('button',{type:'button',className:'btn',onclick(){rows.push({c:'',cur:curs[0]});list()}},'Добавить страну')))
   list()
   return[head('Цены'),part('',t),
-   part('Таймер на «Навсегда»',h('div',{className:'form'},field('Сколько идёт (0, если не нужен)',number(cfg,'offer_hours',{unit:'ч'}))),h('p',{className:'hint',style:'margin-top:10px'},'У каждого человека свой, начинается с первого показа цен и не сбрасывается. Потом цена действительно растёт.')),
+   part('Таймер на «Навсегда»',h('div',{className:'form'},field('Сколько идёт (0, если не нужен)',number(cfg,'offer_hours',{unit:'ч'}))),h('p',{className:'hint',style:'margin-top:10px'},'У каждого человека свой, начинается со входа в аккаунт и не сбрасывается. Потом цена действительно растёт.')),
    part('Валюта по странам',box),
    part('',hint('Когда подключим оплату Apple, деньги будет списывать App Store по своим ценам. Их нужно будет держать такими же.'))]},1],
 
@@ -234,14 +234,14 @@ const views={
   const s=cfg.screens.find(x=>x.trigger===occasion)||cfg.screens[0];occasion=s.trigger
   const gone=x=>x.trigger!=='settings'&&cfg.features.find(f=>f.key===x.feature)?.status==='hidden'
   const list=h('ul',{className:'list'},cfg.screens.map(x=>h('li',{className:x===s?'on':''},h('button',{type:'button','aria-current':x===s?'true':null,onclick(){occasion=x.trigger;pv.plan=null;draw()}},S[x.trigger]||x.trigger,gone(x)?h('small',{},'Не виден: функция скрыта'):null),toggle(x.on,'Включить «'+(S[x.trigger]||x.trigger)+'»',v=>x.on=v))))
-  const ab=['onboarding','settings'].includes(s.trigger)&&cfg.variants.filter(v=>v.title_ru||v.title_en).map(v=>v.key)
+  const ab=(s.trigger.startsWith('onboarding')||s.trigger==='settings')&&cfg.variants.filter(v=>v.title_ru||v.title_en).map(v=>v.key)
   const r=cfg.rules
   return[head('Экран покупки'),
    part('Когда открывается и что написано',h('div',{className:'split'},list,h('div',{className:'stack'},
-     field('Заголовок',text(s,'title_ru',80)),field('Текст',text(s,'text_ru',160,{area:1})),field('Заголовок на английском',text(s,'title_en',80)),field('Текст на английском',text(s,'text_en',160,{area:1})),
-     field('Какая функция первая в списке',pick(s,'feature',Object.fromEntries(cfg.features.map(f=>[f.key,filled(f.ru)])),{after:()=>draw()})),
+     field('Заголовок',text(s,'title_ru',80)),field('Заголовок на английском',text(s,'title_en',80)),
+     field('Какая функция первая, от неё зависит и картинка',pick(s,'feature',Object.fromEntries(cfg.features.map(f=>[f.key,filled(f.ru)])),{after:()=>draw()})),
      ab.length?hint('Заголовок здесь заменяет A/B-тест, вариант '+ab.join(', ')+'.'):null,
-     hint('{free} и {premium} превращаются в число друзей из лимитов.')))),
+     hint('При первом запуске заголовок зависит от ответа «Кого хотите видеть на карте?». {free} и {premium} превращаются в число друзей из лимитов.')))),
    part('Как часто показывать самим',h('div',{className:'form'},field('Пауза между показами',number(r,'pause_hours',{unit:'ч'})),field('Отказов подряд до длинной паузы',number(r,'refusals')),field('Длинная пауза',number(r,'long_pause_days',{unit:'дн.'})),
      field('В какие дни активности',h('input',{className:'in',value:r.days.join(', '),oninput(e){r.days=e.target.value.split(/[^0-9]+/).filter(Boolean).map(Number);changed()}}))),
     h('p',{className:'hint',style:'margin-top:10px'},'С Premium экран сам не открывается. По дням активности его видят только те, у кого уже есть друг. Если человек сам нажал платную функцию, экран открывается сразу.'))]},1],
@@ -260,7 +260,7 @@ const views={
     h('div',{className:'form two'},field('Доля',number(v,'weight',{after:re})),field('Тариф выбран сразу',pick(v,'default_plan',plans,{after:()=>{pv.plan=null;preview()}})),field('Заголовок',text(v,'title_ru',80)),field('Заголовок на английском',text(v,'title_en',80))))})
   re()
   return[head('A/B-тест',cfg.variants.length<4&&h('button',{type:'button',className:'btn',onclick(){const key=['A','B','C','D'].find(k=>!cfg.variants.some(v=>v.key===k));cfg.variants.push({key,weight:100,title_en:'',title_ru:'',default_plan:''});pv.variant=cfg.variants.length-1;draw()}},'Добавить вариант')),
-   h('p',{className:'hint',style:'margin-top:10px'},'Человек всегда видит один и тот же вариант. Пустой заголовок значит «как у всех». Заголовок работает после знакомства и в разделе Premium. Не меняйте доли во время теста: люди перейдут в другой вариант, и сравнение испортится.'),...out]},1],
+   h('p',{className:'hint',style:'margin-top:10px'},'На одном телефоне вариант всегда один и тот же. Пустой заголовок значит «как у всех». Заголовок работает при первом запуске и в разделе Premium. Не меняйте доли во время теста: люди перейдут в другой вариант, и сравнение испортится.'),...out]},1],
 
  versions:['Прошлые версии',()=>[head('Прошлые версии'),part('',versions.length?h('div',{style:'max-width:560px'},table(['Сохранено',''],versions.map((v,i)=>[new Date(v.at).toLocaleString('ru',{dateStyle:'long',timeStyle:'short'}),i?h('button',{type:'button',className:'btn',async onclick(){
     if(dirty()&&!confirm('Несохранённые правки пропадут. Открыть старую версию?'))return
@@ -286,23 +286,29 @@ function preview(){
    ...(c.variants.length>1?[seg(c.variants.map((x,i)=>[i,x.key]),pv.variant,redo(x=>{pv.variant=x;pv.plan=null}),'Вариант A/B')]:[]))
   const hidden=k=>c.features.find(f=>f.key===k)?.status==='hidden',trigger=tab==='screens'?occasion:'settings',mine=c.screens.find(s=>s.trigger===trigger)
   const seen=mine.on&&(trigger==='settings'||!hidden(mine.feature)),why=!seen&&tab==='screens'
-  $('note').hidden=!why;$('note').textContent=AUTO.includes(trigger)?'Сейчас этот экран не открывается.':trigger==='settings'?'Экран выключен: откроется без заголовка и текста.':'Сейчас вместо него откроется экран «'+S.settings+'».'
-  const title=['onboarding','settings'].includes(trigger)&&(ru?v.title_ru:v.title_en)||(ru?mine.title_ru:mine.title_en)
+  $('note').hidden=!why;$('note').textContent=AUTO.includes(trigger)?'Сейчас этот экран не открывается.':trigger==='settings'?'Экран выключен: откроется без заголовка.':'Сейчас вместо него откроется экран «'+S.settings+'».'
+  const title=(trigger.startsWith('onboarding')||trigger==='settings')&&(ru?v.title_ru:v.title_en)||(ru?mine.title_ru:mine.title_en)
   const visible=c.features.filter(f=>f.status!=='hidden'),list=[...visible.filter(f=>f.key===mine.feature),...visible.filter(f=>f.listed&&f.key!==mine.feature)]
   const limited=pv.timer&&c.offer_hours>0&&p.life<p.life_regular,chosen=[pv.plan,v.default_plan,c.default_plan,c.plans[0]].find(x=>c.plans.includes(x))
-  const month=Math.floor((p.year+11)/12),h24=Math.floor(c.offer_hours/24),clock=String(c.offer_hours%24).padStart(2,'0')+':00:00'
-  const price={week:p.week_first,year:p.year,life:limited?p.life:p.life_regular},save={year:off(p.year,p.week*52),life:limited?off(p.life,p.life_regular):0},small=t=>h('small',{},t)
-  const plan=id=>h('button',{type:'button',className:'plan','aria-pressed':String(id===chosen),onclick(){pv.plan=id;preview()}},
-   h('span',{},h('b',{},L(P[id],{week:'Week',year:'Year',life:'Forever'}[id])),save[id]>0&&h('mark',{},L('Выгода ','Save ')+save[id]+'%'),id==='year'&&small(L('по сравнению с неделями','compared with weekly')),id==='life'&&limited&&small(h24?L('Осталось '+h24+' дн. '+clock,h24+' d '+clock+' left'):L('Осталось '+clock,clock+' left'))),
-   h('span',{className:'sum'},h('b',{},m(price[id])),id==='week'&&h('small',{className:'tiny'},L('потом '+m(p.week)+' в неделю','then '+m(p.week)+' a week')),id==='life'&&limited&&h('small',{},h('s',{},m(p.life_regular))),id==='year'&&small(L(m(month<10000?month:Math.floor((month+99)/100)*100)+' в месяц',m(month<10000?month:Math.floor((month+99)/100)*100)+' a month'))))
-  $('phone').replaceChildren(map(),h('div',{className:'in-app'},h('div',{},h('h3',{},filled(title)),h('p',{className:'txt'},filled(ru?mine.text_ru:mine.text_en))),
-   h('ul',{},list.map(f=>h('li',{},h('span',{},filled(ru?f.ru:f.en)),f.status==='soon'?h('em',{},L('Скоро','Soon')):h('b',{'aria-hidden':'true'},'✓')))),h('div',{},c.plans.map(plan)),
-   chosen?h('div',{className:'buy'},L(chosen==='week'?'Начать за ':'Купить за ',chosen==='week'?'Start for ':'Buy for ')+m(price[chosen])):null))}
-function map(){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),add=(t,a)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);s.append(e)}
-  s.setAttribute('viewBox','0 0 320 96');s.setAttribute('class','map');s.setAttribute('aria-hidden','true')
-  for(let i=0;i<4;i++)add('path',{d:`M-20 ${20+i*42}L340 ${-52+i*42}`,stroke:'var(--road)','stroke-width':7});for(let i=0;i<5;i++)add('path',{d:`M${i*78-20} -10L${i*78+20} 110`,stroke:'var(--road)','stroke-width':7})
-  const all=[[78,36,'#BF5600'],[58,74,'#0B7F75'],[222,34,'#D92E68'],[252,74,'#6C4BE0']];for(const[x,y]of all)add('path',{d:`M160 56Q${(160+x)/2} ${y+22} ${x} ${y}`,stroke:'var(--thread)','stroke-width':2.5,fill:'none'})
-  for(const[x,y,c]of[...all,[160,56,'#2B3FE0']])add('circle',{cx:x,cy:y,r:x===160?15:11,fill:c,stroke:'#fff','stroke-width':3});return s}
+  const per=Math.floor((p.year+6)/12),month=m(per<10000?per:Math.round(per/100)*100),h24=Math.floor(c.offer_hours/24),clock=String(c.offer_hours%24).padStart(2,'0')+':00:00'
+  const price={week:p.week_first,year:p.year,life:limited?p.life:p.life_regular},save={year:off(p.year,p.week*52),life:limited?off(p.life,p.life_regular):0},left=h24?L(h24+' дн. '+clock,h24+' d '+clock):clock
+  const under={week:L('Затем '+m(p.week)+' в неделю','Then '+m(p.week)+' a week'),year:L(month+' в месяц в пересчёте','Works out to '+month+' a month'),life:limited?L('Ещё '+left+', потом '+m(p.life_regular),left+' left, then '+m(p.life_regular)):L('Разовый платёж','One payment')}
+  const terms={week:L(m(p.week_first)+', затем '+m(p.week)+' в неделю, автопродление',m(p.week_first)+', then '+m(p.week)+' a week, auto-renews'),year:L(m(p.year)+' в год, автопродление',m(p.year)+' a year, auto-renews'),life:L(m(price.life)+' один раз, без продления',m(price.life)+' once, never renews')}
+  const act={search:L('Искать по номеру за ','Search by number for '),history:L('Открыть маршруты за ','See paths for '),friend_limit:L('Пригласить больше за ','Invite more for ')}[trigger]||L('Подключить за ','Get Premium for ')
+  const plan=id=>h('button',{type:'button',className:'plan','aria-pressed':String(id===chosen),onclick(){pv.plan=id;preview()}},h('i'),
+   h('span',{},h('b',{},L(P[id],{week:'Week',year:'Year',life:'Forever'}[id])),save[id]>0&&h('mark',{},L('Выгода ','Save ')+save[id]+'%'),h('small',{},under[id])),h('b',{className:'sum'},m(price[id])))
+  $('phone').replaceChildren(map(mine.feature),h('div',{className:'in-app'},h('h3',{},filled(title)),
+   h('ul',{},list.map(f=>h('li',{},h('span',{},filled(ru?f.ru:f.en)),f.status==='soon'?h('em',{},L('Скоро','Soon')):null))),h('div',{},c.plans.map(plan)),
+   chosen?h('div',{className:'buy'},act+m(price[chosen])):null,chosen?h('p',{className:'terms'},terms[chosen]):null))}
+function map(kind){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),add=(t,a)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);s.append(e)}
+  s.setAttribute('viewBox','0 0 320 130');s.setAttribute('class','map');s.setAttribute('aria-hidden','true')
+  for(let i=0;i<5;i++)add('path',{d:`M-20 ${20+i*42}L340 ${-52+i*42}`,stroke:'var(--road)','stroke-width':7});for(let i=0;i<5;i++)add('path',{d:`M${i*78-20} -10L${i*78+20} 140`,stroke:'var(--road)','stroke-width':7})
+  const line=d=>{add('path',{d,stroke:'#fff','stroke-width':9,fill:'none','stroke-linejoin':'round'});add('path',{d,stroke:kind==='history'?'#D92E68':'var(--thread)','stroke-width':5,fill:'none','stroke-linejoin':'round'})}
+  const dot=(x,y,r,c)=>add('circle',{cx:x,cy:y,r,fill:c,stroke:'#fff','stroke-width':3})
+  if(kind==='history'){line('M44 98L112 84L102 38L166 26L172 62L232 52');dot(44,98,6,'#D92E68');dot(134,32,6,'#D92E68');dot(232,52,22,'#D92E68')}
+  else if(kind==='search'){line('M70 86C98 108 140 96 190 56');dot(70,86,14,'#2B3FE0');dot(190,56,30,'#D92E68');add('rect',{x:150,y:80,width:82,height:22,rx:11,fill:'#1A1440'})}
+  else for(const[x,y,c]of[[78,46,'#BF5600'],[58,94,'#0B7F75'],[222,44,'#D92E68'],[252,96,'#6C4BE0'],[160,72,'#2B3FE0']]){if(x!==160)add('path',{d:`M160 72L${x} ${y}`,stroke:'var(--thread)','stroke-width':3});dot(x,y,x===160?17:13,c)}
+  return s}
 
 const now=()=>{const t=location.hash.slice(1);return views[t]&&(t!=='people'||test)?t:'stats'}
 const go=t=>{if(now()===t)draw();else location.hash=t}

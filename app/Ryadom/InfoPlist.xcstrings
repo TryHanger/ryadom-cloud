@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Friends you choose will see you even when the app is closed. The location updates only when you move."
+            "value": "Friends will see you even when the app is closed. The location updates only when you move."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выбранные вами друзья увидят вас, даже когда приложение закрыто. Точка обновляется, только когда вы перемещаетесь."
+            "value": "Друзья увидят вас, даже когда приложение закрыто. Точка обновляется, только когда вы перемещаетесь."
           }
         }
       }
@@ -38,13 +38,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Friends you choose will see where you are. You can turn this off at any time."
+            "value": "Friends will see you on the map, and you will see how far they are."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выбранные вами друзья увидят, где вы. Это можно выключить в любой момент."
+            "value": "Друзья увидят вас на карте, а вы увидите, сколько до них."
           }
         }
       }

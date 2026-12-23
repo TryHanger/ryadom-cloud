@@ -45,12 +45,20 @@ public struct Shop: Codable, Equatable, Sendable {
     public var offerEndsAt: Date?
     enum CodingKeys: String, CodingKey { case currency, plans, features, screens, rules, expired, defaultPlan = "default_plan", offerEndsAt = "offer_ends_at" }
 
-    /// The screen for this moment. "settings" is the common one; the server always sends it unless it is turned off.
-    public func screen(_ trigger: String) -> Screen? { screens.first { $0.trigger == trigger } ?? screens.first { $0.trigger == "settings" } }
+    /// The screen for this moment. "onboarding_love" may be turned off, then it is the ordinary "onboarding"; "settings" is the common one.
+    public func screen(_ trigger: String) -> Screen? {
+        [trigger, trigger.hasPrefix("onboarding") ? "onboarding" : "settings", "settings"].lazy.compactMap { t in screens.first { $0.trigger == t } }.first
+    }
 
     /// What this screen is about goes first.
     public func list(for s: Screen?) -> [Feature] {
         features.filter { $0.key == s?.feature } + features.filter { $0.listed && $0.key != s?.feature }
+    }
+
+    /// What a plan costs in a month, to the nearest cent, or to the nearest whole when the sum is large.
+    public static func monthly(_ year: Int) -> Int {
+        let month = (year + 6) / 12
+        return month < 10000 ? month : (month + 50) / 100 * 100
     }
 
     public func has(_ key: String) -> Bool { features.contains { $0.key == key } }
@@ -94,7 +102,7 @@ struct Offers: Codable, Equatable, Sendable {
         lastSeen = now
         guard auto else { return }
         if refusals >= limit { refusals = 0 } // the long pause is over
-        if trigger == "regular" { usedDay = activeDays } else { used.insert(trigger) }
+        if trigger == "regular" { usedDay = activeDays } else { used.insert(trigger.hasPrefix("onboarding") ? "onboarding" : trigger) }
     }
 
     mutating func closed(auto: Bool, now: Date) {
@@ -134,4 +142,18 @@ public struct PathPoint: Codable, Equatable, Sendable {
     public init(lat: Double, lon: Double, at: Date) { self.lat = lat; self.lon = lon; self.at = at }
 }
 
-public enum PathResult: Equatable, Sendable { case points([PathPoint]), paywall }
+/// A place where the friend spent some time.
+public struct Stop: Codable, Equatable, Identifiable, Sendable {
+    public var lat: Double
+    public var lon: Double
+    public var from: Date
+    public var to: Date
+    public var id: Date { from }
+}
+
+public struct DayPath: Codable, Equatable, Sendable {
+    public var points: [PathPoint]
+    public var stops: [Stop]
+}
+
+public enum PathResult: Equatable, Sendable { case path(DayPath), paywall }

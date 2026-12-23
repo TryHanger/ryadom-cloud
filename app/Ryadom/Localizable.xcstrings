@@ -1,18 +1,18 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@ a month": {
+    "%@ a year, auto-renews": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ a month"
+            "value": "%@ a year, auto-renews"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ в месяц"
+            "value": "%@ в год, автопродление"
           }
         }
       }
@@ -49,18 +49,34 @@
         }
       }
     },
-    "%@ d %@ left": {
+    "%@ d %@ left, then %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ d %@ left"
+            "value": "%@ d %@ left, then %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Осталось %@ дн. %@"
+            "value": "Ещё %@ дн. %@, потом %@"
+          }
+        }
+      }
+    },
+    "%@ invites you to the map": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ invites you to the map"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ зовёт вас на карту"
           }
         }
       }
@@ -81,18 +97,34 @@
         }
       }
     },
-    "%@ left": {
+    "%@ left, then %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ left"
+            "value": "%@ left, then %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Осталось %@"
+            "value": "Ещё %@, потом %@"
+          }
+        }
+      }
+    },
+    "%@ once, never renews": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ once, never renews"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ один раз, без продления"
           }
         }
       }
@@ -125,6 +157,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ появится у вас в друзьях и будет видеть, где вы, заряд телефона и ваш путь за сутки, начиная с этого момента. Это можно выключить в любой момент."
+          }
+        }
+      }
+    },
+    "%@, then %@ a week, auto-renews": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, then %@ a week, auto-renews"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, затем %@ в неделю, автопродление"
           }
         }
       }
@@ -173,6 +221,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Примите, чтобы добавить друг друга на карту."
+          }
+        }
+      }
+    },
+    "Account": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт"
           }
         }
       }
@@ -321,6 +385,38 @@
         }
       }
     },
+    "Another country": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another country"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другая страна"
+          }
+        }
+      }
+    },
+    "App": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приложение"
+          }
+        }
+      }
+    },
     "Appearance": {
       "localizations": {
         "en": {
@@ -349,6 +445,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Здесь появится окно оплаты Apple. Сейчас деньги не списываются."
+          }
+        }
+      }
+    },
+    "As of %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As of %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На %@"
           }
         }
       }
@@ -401,6 +513,22 @@
         }
       }
     },
+    "Battery": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Battery"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заряд"
+          }
+        }
+      }
+    },
     "Battery %@": {
       "localizations": {
         "en": {
@@ -429,22 +557,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заряд %@, заряжается"
-          }
-        }
-      }
-    },
-    "Battery level": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Battery level"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заряд телефона"
           }
         }
       }
@@ -497,22 +609,6 @@
         }
       }
     },
-    "Buy for %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buy for %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Купить за %@"
-          }
-        }
-      }
-    },
     "By continuing you accept": {
       "localizations": {
         "en": {
@@ -525,6 +621,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Продолжая, вы принимаете"
+          }
+        }
+      }
+    },
+    "Café": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Café"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кафе"
           }
         }
       }
@@ -573,6 +685,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Проверьте почту"
+          }
+        }
+      }
+    },
+    "Choose a plan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a plan"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать тариф"
           }
         }
       }
@@ -689,22 +817,6 @@
         }
       }
     },
-    "Code saved. We’ll use it after sign-in": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Code saved. We’ll use it after sign-in"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Код сохранён, применим после входа"
-          }
-        }
-      }
-    },
     "Code sent": {
       "localizations": {
         "en": {
@@ -801,6 +913,22 @@
         }
       }
     },
+    "Continue with Premium": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue with Premium"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить с Premium"
+          }
+        }
+      }
+    },
     "Copy code": {
       "localizations": {
         "en": {
@@ -813,6 +941,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скопировать код"
+          }
+        }
+      }
+    },
+    "Country": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Country"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страна"
           }
         }
       }
@@ -897,6 +1041,22 @@
         }
       }
     },
+    "Distance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distance"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расстояние"
+          }
+        }
+      }
+    },
     "Done. You no longer see each other": {
       "localizations": {
         "en": {
@@ -909,6 +1069,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Готово, вы больше не видите друг друга"
+          }
+        }
+      }
+    },
+    "Don’t worry about your family, just check where they are": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don’t worry about your family, just check where they are"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не беспокойтесь о родных, просто проверьте, где они"
           }
         }
       }
@@ -977,6 +1153,22 @@
         }
       }
     },
+    "Enter a number to send a location request.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a number to send a location request."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите номер, чтобы отправить запрос на получение геолокации."
+          }
+        }
+      }
+    },
     "Enter the 6 digits from the text": {
       "localizations": {
         "en": {
@@ -993,34 +1185,18 @@
         }
       }
     },
-    "Enter the full number with country code": {
+    "Enter the full number": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter the full number with country code"
+            "value": "Enter the full number"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Введите номер полностью, с кодом страны"
-          }
-        }
-      }
-    },
-    "Enter your friend’s code. No code? You can invite people later.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter your friend’s code. No code? You can invite people later."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Введите код друга. Если кода нет, пригласите сами позже."
+            "value": "Введите номер полностью"
           }
         }
       }
@@ -1041,18 +1217,82 @@
         }
       }
     },
-    "Find out where your people are": {
+    "Everything that matters on one map": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find out where your people are"
+            "value": "Everything that matters on one map"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Узнайте, где ваши близкие"
+            "value": "Всё важное на одной карте"
+          }
+        }
+      }
+    },
+    "Family far away": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Family far away"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Родных, которые далеко"
+          }
+        }
+      }
+    },
+    "Find a person by phone number": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find a person by phone number"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найдите человека по номеру телефона"
+          }
+        }
+      }
+    },
+    "Find by phone number": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find by phone number"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти по номеру телефона"
+          }
+        }
+      }
+    },
+    "Find someone close by phone number": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find someone close by phone number"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найдите близкого по номеру телефона"
           }
         }
       }
@@ -1185,6 +1425,38 @@
         }
       }
     },
+    "Friends can’t see you. You can still see them.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends can’t see you. You can still see them."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Друзья вас не видят, а вы их видите."
+          }
+        }
+      }
+    },
+    "Friends see you as of %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends see you as of %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Друзья видят вас на %@"
+          }
+        }
+      }
+    },
     "Friends will see it on the map.": {
       "localizations": {
         "en": {
@@ -1217,6 +1489,38 @@
         }
       }
     },
+    "From %@ a month, billed yearly": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %@ a month, billed yearly"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "От %@ в месяц при оплате за год"
+          }
+        }
+      }
+    },
+    "Get Premium for %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Premium for %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключить за %@"
+          }
+        }
+      }
+    },
     "Get code": {
       "localizations": {
         "en": {
@@ -1233,6 +1537,38 @@
         }
       }
     },
+    "Go hidden in one tap": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go hidden in one tap"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыться можно в одно касание"
+          }
+        }
+      }
+    },
+    "Help": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помощь"
+          }
+        }
+      }
+    },
     "Hide path": {
       "localizations": {
         "en": {
@@ -1244,23 +1580,39 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скрыть"
+            "value": "Скрыть путь"
           }
         }
       }
     },
-    "I don’t have a code": {
+    "Home": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I don’t have a code"
+            "value": "Home"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "У меня нет кода"
+            "value": "Дом"
+          }
+        }
+      }
+    },
+    "How far everyone is": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How far everyone is"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сколько до каждого"
           }
         }
       }
@@ -1281,18 +1633,34 @@
         }
       }
     },
-    "If the person allowed search by their number, you’ll see where they are. If not, they’ll get your request and decide.": {
+    "I have an invite code": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If the person allowed search by their number, you’ll see where they are. If not, they’ll get your request and decide."
+            "value": "I have an invite code"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Если человек разрешил поиск по своему номеру, вы увидите, где он. Если нет, он получит ваш запрос и решит сам."
+            "value": "У меня есть код приглашения"
+          }
+        }
+      }
+    },
+    "If you cancel, Premium works until %@. Your friends stay.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you cancel, Premium works until %@. Your friends stay."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если отменить, Premium проработает до %@. Друзья останутся."
           }
         }
       }
@@ -1377,18 +1745,34 @@
         }
       }
     },
-    "Know why someone went quiet.": {
+    "Invite more for %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Know why someone went quiet."
+            "value": "Invite more for %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Понятно, почему человек пропал."
+            "value": "Пригласить больше за %@"
+          }
+        }
+      }
+    },
+    "Know if a phone died": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Know if a phone died"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Понятно, если телефон сел"
           }
         }
       }
@@ -1409,6 +1793,22 @@
         }
       }
     },
+    "Last 24 hours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 24 hours"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Путь за 24 часа"
+          }
+        }
+      }
+    },
     "Last seen here %@": {
       "localizations": {
         "en": {
@@ -1421,22 +1821,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Последний раз здесь %@"
-          }
-        }
-      }
-    },
-    "Later %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Later %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Потом %@"
           }
         }
       }
@@ -1537,18 +1921,18 @@
         }
       }
     },
-    "Location is off, so you’re not on the map.": {
+    "Location is off": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location is off, so you’re not on the map."
+            "value": "Location is off"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Геолокация выключена, поэтому вас нет на карте."
+            "value": "Геолокация выключена"
           }
         }
       }
@@ -1601,18 +1985,66 @@
         }
       }
     },
-    "Maybe they’re just around the corner. Open the map and see.": {
+    "Manage or cancel": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maybe they’re just around the corner. Open the map and see."
+            "value": "Manage or cancel"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Может, они совсем рядом? Откройте карту и посмотрите."
+            "value": "Управлять или отменить"
+          }
+        }
+      }
+    },
+    "My family": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My family"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Семью"
+          }
+        }
+      }
+    },
+    "My friends": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My friends"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Друзей"
+          }
+        }
+      }
+    },
+    "My partner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My partner"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Любимого человека"
           }
         }
       }
@@ -1681,34 +2113,34 @@
         }
       }
     },
-    "No internet. The map will update when you’re back online.": {
+    "No end date": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No internet. The map will update when you’re back online."
+            "value": "No end date"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нет интернета. Точки обновятся, когда появится связь."
+            "value": "Без срока"
           }
         }
       }
     },
-    "No one here yet. Invite your first friend for free.": {
+    "No internet": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No one here yet. Invite your first friend for free."
+            "value": "No internet"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Здесь пока никого. Пригласите первого друга, это бесплатно."
+            "value": "Нет интернета"
           }
         }
       }
@@ -1745,6 +2177,22 @@
         }
       }
     },
+    "Not in Ryadom yet?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in Ryadom yet?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Человека ещё нет в «Рядом»?"
+          }
+        }
+      }
+    },
     "Notifications": {
       "localizations": {
         "en": {
@@ -1757,6 +2205,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Уведомления"
+          }
+        }
+      }
+    },
+    "Now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сейчас"
           }
         }
       }
@@ -1793,66 +2257,18 @@
         }
       }
     },
-    "One tap to turn off": {
+    "One payment": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One tap to turn off"
+            "value": "One payment"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выключается одной кнопкой"
-          }
-        }
-      }
-    },
-    "Only people you allow can see you.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only people you allow can see you."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вас увидит только тот, кому вы разрешили."
-          }
-        }
-      }
-    },
-    "Only the last 24 hours": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only the last 24 hours"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Только последние 24 часа"
-          }
-        }
-      }
-    },
-    "Only with consent": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only with consent"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Только по согласию"
+            "value": "Разовый платёж"
           }
         }
       }
@@ -1889,18 +2305,18 @@
         }
       }
     },
-    "Path for 24 hours": {
+    "Payment didn’t go through": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Path for 24 hours"
+            "value": "Payment didn’t go through"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Путь за 24 часа"
+            "value": "Оплата не прошла"
           }
         }
       }
@@ -1921,22 +2337,6 @@
         }
       }
     },
-    "Phone search": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Phone search"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск по номеру"
-          }
-        }
-      }
-    },
     "Premium is on": {
       "localizations": {
         "en": {
@@ -1949,6 +2349,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Premium включён"
+          }
+        }
+      }
+    },
+    "Premium is paid. Sign in to keep it": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium is paid. Sign in to keep it"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium оплачен. Войдите, чтобы он сохранился"
+          }
+        }
+      }
+    },
+    "Privacy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приватность"
           }
         }
       }
@@ -2145,22 +2577,6 @@
         }
       }
     },
-    "Restore": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restore"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Восстановить"
-          }
-        }
-      }
-    },
     "Restore purchases": {
       "localizations": {
         "en": {
@@ -2189,6 +2605,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сейчас вас не видит никто"
+          }
+        }
+      }
+    },
+    "Ryadom": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ryadom"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рядом"
           }
         }
       }
@@ -2273,66 +2705,82 @@
         }
       }
     },
-    "Search by phone number": {
+    "Search by number": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search by phone number"
+            "value": "Search by number"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Найти по номеру телефона"
+            "value": "Найти по номеру"
           }
         }
       }
     },
-    "See friends move.": {
+    "Search by number for %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See friends move."
+            "value": "Search by number for %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Видно, как друзья движутся."
+            "value": "Искать по номеру за %@"
           }
         }
       }
     },
-    "See how your friend got there.": {
+    "Search, see paths, bring everyone": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See how your friend got there."
+            "value": "Search, see paths, bring everyone"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каким путём друг добрался."
+            "value": "Находите, смотрите путь, зовите всех"
           }
         }
       }
     },
-    "See plans": {
+    "See friends move": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See plans"
+            "value": "See friends move"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Посмотреть тарифы"
+            "value": "Видно, как друзья движутся"
+          }
+        }
+      }
+    },
+    "See paths for %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See paths for %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть маршруты за %@"
           }
         }
       }
@@ -2369,6 +2817,38 @@
         }
       }
     },
+    "Send an invitation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send an invitation"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить приглашение"
+          }
+        }
+      }
+    },
+    "Send request": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send request"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить запрос"
+          }
+        }
+      }
+    },
     "Send the journal": {
       "localizations": {
         "en": {
@@ -2381,6 +2861,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отправить журнал"
+          }
+        }
+      }
+    },
+    "Send them an invitation, it’s free.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send them an invitation, it’s free."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправьте ему приглашение, это бесплатно."
           }
         }
       }
@@ -2449,6 +2945,22 @@
         }
       }
     },
+    "Show a payment error": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show a payment error"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать ошибку оплаты"
+          }
+        }
+      }
+    },
     "Show me": {
       "localizations": {
         "en": {
@@ -2481,6 +2993,22 @@
         }
       }
     },
+    "Showing locations as of %@. We’ll update when you’re back online.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing locations as of %@. We’ll update when you’re back online."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показываем места на %@. Обновим сами, когда появится связь."
+          }
+        }
+      }
+    },
     "Sign in": {
       "localizations": {
         "en": {
@@ -2493,6 +3021,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Войти"
+          }
+        }
+      }
+    },
+    "Sign in first, then restore": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in first, then restore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала войдите, потом восстановите"
           }
         }
       }
@@ -2593,6 +3137,22 @@
         }
       }
     },
+    "Skip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропустить"
+          }
+        }
+      }
+    },
     "Soon": {
       "localizations": {
         "en": {
@@ -2625,18 +3185,34 @@
         }
       }
     },
-    "Start for %@": {
+    "Started at %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start for %@"
+            "value": "Started at %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Начать за %@"
+            "value": "Начало в %@"
+          }
+        }
+      }
+    },
+    "Started at %@, stops: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Started at %@, stops: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начало в %@, остановок: %@"
           }
         }
       }
@@ -2717,6 +3293,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Системная"
+          }
+        }
+      }
+    },
+    "Terms": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Условия"
           }
         }
       }
@@ -2817,6 +3409,22 @@
         }
       }
     },
+    "Then %@ a week": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Then %@ a week"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Затем %@ в неделю"
+          }
+        }
+      }
+    },
     "There’s no code in what you copied": {
       "localizations": {
         "en": {
@@ -2849,22 +3457,6 @@
         }
       }
     },
-    "They’ll see that you looked for them.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "They’ll see that you looked for them."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Человек увидит, что вы его искали."
-          }
-        }
-      }
-    },
     "This code is wrong or already used": {
       "localizations": {
         "en": {
@@ -2893,22 +3485,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Этот номер привязан к другому аккаунту"
-          }
-        }
-      }
-    },
-    "This number isn’t open for search. If its owner is in Ryadom, they’ll see your request. Once they allow it, they’ll appear on your map.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This number isn’t open for search. If its owner is in Ryadom, they’ll see your request. Once they allow it, they’ll appear on your map."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Этот номер не открыт для поиска. Если его владелец есть в «Рядом», он увидит ваш запрос. Когда разрешит, появится у вас на карте."
           }
         }
       }
@@ -3009,66 +3585,34 @@
         }
       }
     },
-    "Unlock every secret": {
+    "Until %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unlock every secret"
+            "value": "Until %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Откройте все тайны"
+            "value": "До %@"
           }
         }
       }
     },
-    "Up to %@ friends and their path for a day": {
+    "Updated %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Up to %@ friends and their path for a day"
+            "value": "Updated %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "До %@ друзей и их путь за сутки"
-          }
-        }
-      }
-    },
-    "Up to %@ invited friends": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Up to %@ invited friends"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "До %@ приглашённых друзей"
-          }
-        }
-      }
-    },
-    "Use code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use code"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Применить код"
+            "value": "Обновлено %@"
           }
         }
       }
@@ -3085,22 +3629,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Действует 24 часа, на одного человека"
-          }
-        }
-      }
-    },
-    "We keep your path for a day. Turn sharing off and it is erased.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We keep your path for a day. Turn sharing off and it is erased."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Путь хранится сутки. Выключите показ, и он сотрётся."
           }
         }
       }
@@ -3137,18 +3665,18 @@
         }
       }
     },
-    "Were you invited?": {
+    "We’ll suggest where to start.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Were you invited?"
+            "value": "We’ll suggest where to start."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вас пригласили?"
+            "value": "Подскажем, с чего начать."
           }
         }
       }
@@ -3201,18 +3729,50 @@
         }
       }
     },
-    "When on, everyone with Premium who knows your number sees where you are. When off, they can only send a request, and you decide.": {
+    "When on, everyone with Premium who knows your number sees where you are. When off, they can only send you a request.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When on, everyone with Premium who knows your number sees where you are. When off, they can only send a request, and you decide."
+            "value": "When on, everyone with Premium who knows your number sees where you are. When off, they can only send you a request."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Когда включено, все с Premium, кто знает ваш номер, видят, где вы. Когда выключено, они могут только отправить запрос, а решаете вы."
+            "value": "Когда включено, все с Premium, кто знает ваш номер, видят, где вы. Когда выключено, они могут только отправить вам запрос."
+          }
+        }
+      }
+    },
+    "When the answer comes, they appear on your map.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the answer comes, they appear on your map."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда придёт ответ, человек появится на вашей карте."
+          }
+        }
+      }
+    },
+    "Where and when, for the last 24 hours.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where and when, for the last 24 hours."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Где был и во сколько, за последние 24 часа."
           }
         }
       }
@@ -3233,6 +3793,22 @@
         }
       }
     },
+    "Who do you want on your map?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who do you want on your map?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кого хотите видеть на карте?"
+          }
+        }
+      }
+    },
     "Who looked for you": {
       "localizations": {
         "en": {
@@ -3245,6 +3821,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Кто вас искал"
+          }
+        }
+      }
+    },
+    "Who sees me": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who sees me"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кто меня видит"
+          }
+        }
+      }
+    },
+    "Who’s first?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who’s first?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кого добавим первым?"
           }
         }
       }
@@ -3277,6 +3885,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вместе с зарядом и путём за сутки. Можно изменить в любой момент"
+          }
+        }
+      }
+    },
+    "Work": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Work"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работа"
+          }
+        }
+      }
+    },
+    "Works out to %@ a month": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works out to %@ a month"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ в месяц в пересчёте"
+          }
+        }
+      }
+    },
+    "Works until": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works until"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Действует до"
           }
         }
       }
@@ -3329,22 +3985,6 @@
         }
       }
     },
-    "You decide who sees you": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You decide who sees you"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вы решаете, кто вас видит"
-          }
-        }
-      }
-    },
     "You haven’t blocked anyone.": {
       "localizations": {
         "en": {
@@ -3357,6 +3997,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вы никого не блокировали."
+          }
+        }
+      }
+    },
+    "You weren’t charged. Try again or check your payment method in Apple settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You weren’t charged. Try again or check your payment method in Apple settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деньги не списаны. Попробуйте ещё раз или проверьте способ оплаты в настройках Apple."
           }
         }
       }
@@ -3393,18 +4049,18 @@
         }
       }
     },
-    "Your friend sees you only after accepting. Whether you see them is their choice.": {
+    "Your friends stay with you on a new phone.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your friend sees you only after accepting. Whether you see them is their choice."
+            "value": "Your friends stay with you on a new phone."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Друг увидит вас только после того, как примет приглашение. Видеть ли его, решает он сам."
+            "value": "Друзья останутся с вами на новом телефоне."
           }
         }
       }
@@ -3421,22 +4077,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Весь день друга одной линией"
-          }
-        }
-      }
-    },
-    "Your location disappears for everyone at once.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your location disappears for everyone at once."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ваша точка сразу исчезнет у всех друзей."
           }
         }
       }
@@ -3601,22 +4241,6 @@
         }
       }
     },
-    "compared with weekly": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "compared with weekly"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "по сравнению с неделями"
-          }
-        }
-      }
-    },
     "iPhone will ask for location access. Without it you can still see your friends.": {
       "localizations": {
         "en": {
@@ -3629,22 +4253,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "iPhone спросит разрешение на геолокацию. Без него вы всё равно увидите друзей."
-          }
-        }
-      }
-    },
-    "then %@ a week": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "then %@ a week"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "потом %@ в неделю"
           }
         }
       }

@@ -10,7 +10,7 @@ concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   build:
     runs-on: macos-26
-    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(inputs.part == 'real' && '[\"MeetFriendAndMove\",\"Drive\",\"WalkOnHomeScreen\",\"WalkClosed\"]' || inputs.part == 'screens' && '[\"walks-first\",\"walks-map\",\"walks-gestures\",\"other-walks\"]' || '[\"MeetFriendAndMove\",\"Drive\",\"WalkOnHomeScreen\",\"WalkClosed\",\"walks-first\",\"walks-map\",\"walks-gestures\",\"other-walks\"]') }}" } } # at the same time, the build itself is short
+    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(inputs.part == 'real' && '[\"MeetFriendAndMove\",\"Drive\",\"WalkOnHomeScreen\",\"WalkClosed\"]' || inputs.part == 'screens' && '[\"walks-first\",\"walks-map\",\"walks-gestures\",\"walks-small\",\"other-walks\"]' || '[\"MeetFriendAndMove\",\"Drive\",\"WalkOnHomeScreen\",\"WalkClosed\",\"walks-first\",\"walks-map\",\"walks-gestures\",\"walks-small\",\"other-walks\"]') }}" } } # at the same time, the build itself is short
     timeout-minutes: 30
     defaults: { run: { working-directory: app } }
     steps:
@@ -42,12 +42,13 @@ jobs:
         if: contains(matrix.part, 'walks')
         run: |
           set -o pipefail
-          first="testRussianFirstLaunch testCodeTypedQuickly"; map="testRussianMapAndSettings testEnglishDark"; gestures="testGestures testPhoneSearch"
-          case ${{ matrix.part }} in walks-first) mine=$first;; walks-map) mine=$map;; walks-gestures) mine=$gestures;; *) mine=;; esac
+          first="testRussianFirstLaunch testCodeTypedQuickly"; map="testRussianMapAndSettings testEnglishDark"; gestures="testGestures testPhoneSearch"; small="testSmallPhone"; phone="iPhone 17"
+          case ${{ matrix.part }} in walks-first) mine=$first;; walks-map) mine=$map;; walks-gestures) mine=$gestures;;
+            walks-small) mine=$small; phone=small; xcrun simctl create small com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation;; *) mine=;; esac
           only=(); for t in $mine; do only+=("-only-testing:RyadomUITests/ScreensTests/$t"); done
           # the rest, new ones too, goes to the other part
-          [ -n "$mine" ] || { only=("-only-testing:RyadomUITests/ScreensTests"); for t in $first $map $gestures; do only+=("-skip-testing:RyadomUITests/ScreensTests/$t"); done; }
-          xcodebuild test-without-building -project Ryadom.xcodeproj -scheme Ryadom -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build "${only[@]}" -resultBundlePath result.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|FAILED|SUCCEEDED"
+          [ -n "$mine" ] || { only=("-only-testing:RyadomUITests/ScreensTests"); for t in $first $map $gestures $small; do only+=("-skip-testing:RyadomUITests/ScreensTests/$t"); done; }
+          xcodebuild test-without-building -project Ryadom.xcodeproj -scheme Ryadom -destination "platform=iOS Simulator,name=$phone" -derivedDataPath build "${only[@]}" -resultBundlePath result.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|FAILED|SUCCEEDED"
       - name: Pictures
         if: always()
         run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures || true

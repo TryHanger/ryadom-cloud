@@ -58,7 +58,6 @@ private struct InvitePage: View {
             }
             .buttonStyle(.main(.soft)).sensoryFeedback(.success, trigger: copied) { _, now in now }
             .task(id: copied) { if copied { try? await Task.sleep(for: .seconds(2)); withAnimation { copied = false } } }
-            Text(L("Your friend sees you only after accepting. Whether you see them is their choice.")).foregroundStyle(Color.quiet).padding(.top, 8)
         } buttons: {
             Button(L("I have a friend’s code")) { app.go(.code) }.buttonStyle(.main(.text))
         }
@@ -159,9 +158,9 @@ private struct ManagePage: View {
                             ServerToggle(title: L("Share my location"), sub: L("With battery level and 24-hour path, for this friend only"), isOn: f.iShare) { on in await app.run { try await session.setShare(on, with: id) } }.padding(.vertical, 4)
                         }
                         Block {
-                            Button { removing = true } label: { RowLabel(icon: "person.badge.minus", tile: .danger, title: L("Remove friend"), chevron: false, danger: true) }
+                            Button { removing = true } label: { RowLabel(icon: "person.badge.minus", title: L("Remove friend"), chevron: false, danger: true) }
                             Divider()
-                            Button { blocking = true } label: { RowLabel(icon: "hand.raised", tile: .danger, title: L("Block"), chevron: false, danger: true) }
+                            Button { blocking = true } label: { RowLabel(icon: "hand.raised", title: L("Block"), chevron: false, danger: true) }
                             Divider()
                             Button { reporting = true } label: { RowLabel(icon: "exclamationmark.bubble", title: L("Report"), chevron: false) }
                         }
@@ -213,54 +212,53 @@ private struct SettingsPage: View {
                         }
                         .accessibilityIdentifier("profile")
                     }
-                    if session.me?.premium != true { PremiumCard() }
-                    Block {
+                    if session.me?.premium == true {
+                        Block { NavigationLink(value: Page.premium) { RowLabel(icon: "star.fill", title: "Premium", sub: session.me?.premiumUntil.map { L("Until \(dateText($0))") } ?? L("Forever")) }.accessibilityIdentifier("subscription") }
+                    } else { PremiumCard() }
+                    group(L("Who sees me")) {
                         ServerToggle(title: L("Friends can see where I am"), isOn: session.visibility == .visible) { on in
                             if session.permission != true { app.location.askAlways(); return }
                             await app.run { try await session.setSharing(on) }
                         }
                         Divider()
-                        Button { askAlways = true } label: { RowLabel(icon: "location.fill", tile: .mine, title: L("Location access"), value: access) }
+                        Button { askAlways = true } label: { RowLabel(icon: "location.fill", title: L("Location access"), value: access) }
                         Divider()
-                        NavigationLink(value: Page.myNumber) { RowLabel(icon: "magnifyingglass", tile: Color(hex: 0x1674BC), title: L("Search by my number"), value: session.me?.phoneSearch == true ? L("Allowed") : L("Off")) }.accessibilityIdentifier("my-number")
+                        NavigationLink(value: Page.myNumber) { RowLabel(icon: "magnifyingglass", title: L("Search by my number"), value: session.me?.phoneSearch == true ? L("Allowed") : L("Off")) }.accessibilityIdentifier("my-number")
                         Divider()
-                        NavigationLink(value: Page.notices) { RowLabel(icon: "bell.fill", tile: Color(hex: 0xD92E68), title: L("Notifications")) }
+                        NavigationLink(value: Page.blocked) { RowLabel(icon: "hand.raised", title: L("Blocked people")) }
                     }
-                    Block {
-                        if session.me?.premium == true {
-                            NavigationLink(value: Page.premium) { RowLabel(icon: "star.fill", tile: Color(hex: 0xA65F00), title: L("Subscription"), value: "Premium") }.accessibilityIdentifier("subscription")
-                            Divider()
-                        }
+                    group(L("Friends")) {
+                        AsyncButton { await app.invite() } label: { RowLabel(icon: "person.2.fill", title: L("Invite a friend")) }
+                        Divider()
+                        NavigationLink(value: Page.notices) { RowLabel(icon: "bell.fill", title: L("Notifications")) }
+                        // hidden until these functions exist, see the admin page
                         ForEach([("places", "mappin.circle.fill"), ("groups", "person.3.fill")], id: \.0) { key, icon in
                             if let f = session.shop?.features.first(where: { $0.key == key }) {
-                                Button { app.more(key) } label: { RowLabel(icon: icon, tile: Color(hex: 0x0B7F75), title: f.title, value: f.soon ? L("Soon") : "") }.accessibilityIdentifier(key)
                                 Divider()
+                                Button { app.more(key) } label: { RowLabel(icon: icon, title: f.title, value: f.soon ? L("Soon") : "") }.accessibilityIdentifier(key)
                             }
                         }
-                        AsyncButton { await app.run { try await session.loadMe(); app.say(session.me?.premium == true ? L("Premium is on") : L("No purchases found"), good: session.me?.premium == true) } } label: { RowLabel(icon: "arrow.clockwise", tile: Color(hex: 0x0B7F75), title: L("Restore purchases"), chevron: false) }
                     }
-                    Block {
-                        AsyncButton { await app.invite() } label: { RowLabel(icon: "person.2.fill", tile: Color(hex: 0x6C4BE0), title: L("Invite a friend")) }
-                        Divider()
-                        Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: { RowLabel(icon: "globe", tile: Color(hex: 0x1674BC), title: L("Language"), value: L("English")) }
+                    group(L("App")) {
+                        Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: { RowLabel(icon: "globe", title: L("Language"), value: L("English")) }
                         Divider()
                         Menu {
                             Picker(L("Appearance"), selection: $appearance) { Text(L("System")).tag("system"); Text(L("Light")).tag("light"); Text(L("Dark")).tag("dark") }
-                        } label: { RowLabel(icon: "moon.fill", tile: Color(hex: 0x3B2F73), title: L("Appearance"), value: appearance == "dark" ? L("Dark") : appearance == "light" ? L("Light") : L("System")) }
+                        } label: { RowLabel(icon: "moon.fill", title: L("Appearance"), value: appearance == "dark" ? L("Dark") : appearance == "light" ? L("Light") : L("System")) }
                     }
-                    Block {
+                    group(L("Help")) {
                         Button { app.say(L("Support will open before launch")) } label: { RowLabel(icon: "questionmark", title: L("Support")) }
                         Divider()
                         Button { app.say(L("The policy will be written before launch")) } label: { RowLabel(icon: "doc.text", title: L("Privacy Policy")) }
                         Divider()
                         Button { app.say(L("Terms will be written before launch")) } label: { RowLabel(icon: "doc.text", title: L("Terms of Use")) }
                     }
-                    Block {
-                        NavigationLink(value: Page.blocked) { RowLabel(icon: "hand.raised", title: L("Blocked people")) }
+                    group(L("Account")) {
+                        AsyncButton { await app.restore() } label: { RowLabel(icon: "arrow.clockwise", title: L("Restore purchases"), chevron: false) }
                         Divider()
                         Button { leaving = true } label: { RowLabel(icon: "rectangle.portrait.and.arrow.right", title: L("Sign out"), chevron: false) }
                         Divider()
-                        Button { deleting = true } label: { RowLabel(icon: "xmark", tile: .danger, title: L("Delete account"), chevron: false, danger: true) }
+                        Button { deleting = true } label: { RowLabel(icon: "xmark", title: L("Delete account"), chevron: false, danger: true) }
                     }
                     #if DEBUG
                     Block { NavigationLink(value: Page.journal) { RowLabel(icon: "list.bullet", title: L("Test journal")) } }
@@ -283,6 +281,14 @@ private struct SettingsPage: View {
         } message: { Text(L("Your profile, friends and location are erased for good. Cancel your subscription separately in Apple settings.")) }
     }
 
+    private func group<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.quiet).padding(.leading, 18).accessibilityAddTraits(.isHeader)
+            Block(content: content)
+        }
+        .padding(.top, 6)
+    }
+
     private var access: String {
         switch app.location.status {
         case .authorizedAlways: L("Always")
@@ -292,6 +298,8 @@ private struct SettingsPage: View {
     }
 }
 
+private func dateText(_ d: Date) -> String { d.formatted(.dateTime.day().month(.wide).year()) }
+
 /// The one thing on this page that must stand out.
 private struct PremiumCard: View {
     @Environment(AppState.self) private var app
@@ -299,17 +307,21 @@ private struct PremiumCard: View {
     var body: some View {
         Button { app.sell("settings") } label: {
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: "Premium").title(25)
-                        Text(L("Up to \(String(session.settings.premiumInvites)) friends and their path for a day")).multilineTextAlignment(.leading)
+                Text(L("Search, see paths, bring everyone")).title(25)
+                if let shop = session.shop {
+                    VStack(alignment: .leading, spacing: 9) {
+                        ForEach(shop.list(for: shop.screen("settings"))) { f in
+                            HStack(spacing: 11) { Image(systemName: icon(for: f.key)).font(.body.weight(.semibold)).foregroundStyle(Color.popThread).frame(width: 26); Text(f.title).font(.callout.weight(.medium)) }
+                        }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "star.fill").font(.system(size: 34)).foregroundStyle(Color.popThread)
                 }
-                Text(L("See plans")).font(.headline).frame(maxWidth: .infinity, minHeight: 48).background(Color.accent, in: .capsule).foregroundStyle(Color.onAccent)
+                Text(L("Choose a plan")).font(.headline).frame(maxWidth: .infinity, minHeight: 50).background(Color.accent, in: .capsule).foregroundStyle(Color.onAccent)
+                if let shop = session.shop, let year = shop.plans.first(where: { $0.id == "year" }) {
+                    let month = moneyText(Shop.monthly(year.price), shop.currency)
+                    Text(L("From \(month) a month, billed yearly")).font(.footnote).frame(maxWidth: .infinity)
+                }
             }
-            .padding(20).foregroundStyle(Color.onPop).background(Color.pop, in: .rect(cornerRadius: 32))
+            .multilineTextAlignment(.leading).padding(20).foregroundStyle(Color.onPop).background(Color.pop, in: .rect(cornerRadius: 32))
         }
         .accessibilityIdentifier("subscription")
     }
@@ -375,16 +387,31 @@ private struct ProfilePage: View {
     }
 }
 
-/// Renewal date and cancelling come from Apple at stage 6.
+/// The plan and its price come from Apple at stage 6; the server knows only until when Premium works.
 private struct PremiumPage: View {
+    @Environment(AppState.self) private var app
     @Environment(Session.self) private var session
+    @Environment(\.openURL) private var openURL
     var body: some View {
         SubPage(title: L("Subscription")) {
-            VStack(spacing: 8) {
-                Text(L("Premium is on")).title(23)
-                Text(L("Up to \(String(session.settings.premiumInvites)) invited friends"))
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L("Premium is on")).title(25)
+                if let shop = session.shop {
+                    ForEach(shop.list(for: shop.screen("settings"))) { f in
+                        HStack(spacing: 11) { Image(systemName: "checkmark").font(.body.weight(.bold)).foregroundStyle(Color.popThread).frame(width: 24); Text(f.title).font(.callout.weight(.medium)) }
+                    }
+                }
             }
-            .padding(26).frame(maxWidth: .infinity).foregroundStyle(Color.onPop).background(Color.pop, in: .rect(cornerRadius: 36))
+            .padding(22).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Color.onPop).background(Color.pop, in: .rect(cornerRadius: 32))
+            Block {
+                let until = session.me?.premiumUntil
+                RowLabel(title: L("Works until"), value: until.map(dateText) ?? L("No end date"), chevron: false)
+            }
+            if let until = session.me?.premiumUntil {
+                Button(L("Manage or cancel")) { if let u = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(u) } }.buttonStyle(.main(.soft))
+                Text(L("If you cancel, Premium works until \(dateText(until)). Your friends stay.")).font(.subheadline).foregroundStyle(Color.quiet).padding(.horizontal, 4)
+            }
+            AsyncButton(L("Restore purchases")) { await app.restore() }.buttonStyle(.main(.text))
         }
     }
 }

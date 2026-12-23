@@ -431,6 +431,13 @@ func TestInviteLimits(t *testing.T) {
 	a.want(409, "invite_pending", "POST", "/v1/invites", m{})
 	a.want(404, "bad_code", "POST", "/v1/invites/accept", m{"code": code, "share": true}) // own code
 	b.want(400, "bad_input", "POST", "/v1/invites/accept", m{"code": code})               // no explicit consent
+	// before sign-in the name is seen too, and nothing else about the person
+	if st, raw := r.call("", "POST", "/v1/invites/preview", m{"code": code}); st != 200 || strings.TrimSpace(string(raw)) != `{"name":"A","avatar":null}` {
+		t.Errorf("open preview: %d %s", st, raw)
+	}
+	if st, _ := r.call("", "POST", "/v1/invites/preview", m{"code": "ABCDEFGH"}); st != 404 {
+		t.Errorf("wrong code: %d", st)
+	}
 	if n := b.ok("POST", "/v1/invites/preview", m{"code": strings.ToLower(code)})["name"]; n != "A" {
 		t.Errorf("preview: %v", n)
 	}

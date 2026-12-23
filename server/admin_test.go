@@ -33,14 +33,22 @@ func planOf(p m, id string) m {
 
 func TestPaywallPricesFollowRegionAndTimer(t *testing.T) {
 	r := setup(t)
-	r.s.remote.Store(first(t))
+	c := first(t)
+	r.s.remote.Store(c)
 	a := r.user("A")
+	if l := planOf(a.ok("GET", "/v1/paywall?region=KZ", nil), "life"); l["price"] != 3499000.0 || l["instead"] != nil || l["limited"] != false {
+		t.Fatalf("no timer, no crossed-out price: %v", l)
+	}
+	p := c.Prices["KZT"]
+	p.Life, p.LifeRegular = 2299000, 2999000
+	c.Prices["KZT"], c.OfferHours = p, 48
+	r.s.remote.Store(c)
 	kz := a.ok("GET", "/v1/paywall?region=KZ&lang=ru", nil)
 	year, life, week := planOf(kz, "year"), planOf(kz, "life"), planOf(kz, "week")
-	if kz["currency"] != "KZT" || year["price"] != 1599000.0 || year["save_percent"] != 97.0 {
+	if kz["currency"] != "KZT" || year["price"] != 1999000.0 || year["save_percent"] != 84.0 {
 		t.Fatalf("year in tenge: %v", year)
 	}
-	if week["price"] != 49900.0 || week["then"] != 1199900.0 {
+	if week["price"] != 49900.0 || week["then"] != 249000.0 {
 		t.Fatalf("week must show both prices: %v", week)
 	}
 	if life["price"] != 2299000.0 || life["instead"] != 2999000.0 || life["save_percent"] != 23.0 || kz["offer_ends_at"] == nil {
@@ -49,7 +57,7 @@ func TestPaywallPricesFollowRegionAndTimer(t *testing.T) {
 	if us := a.ok("GET", "/v1/paywall?region=US", nil); us["currency"] != "USD" || planOf(us, "week")["price"] != 99.0 || us["offer_ends_at"] != kz["offer_ends_at"] {
 		t.Fatalf("dollars, same timer: %v", us)
 	}
-	if !strings.Contains(string(must(json.Marshal(kz["screens"]))), "Бесплатных приглашений 5") {
+	if !strings.Contains(string(must(json.Marshal(kz["features"]))), "До 100 друзей") {
 		t.Fatal("limits are not filled into the texts")
 	}
 	if _, err := pool.Exec(context.Background(), `UPDATE users SET offer_started_at = now() - interval '49 hours', premium_until = now() - interval '1 hour' WHERE id = $1`, a.id); err != nil {
@@ -60,8 +68,14 @@ func TestPaywallPricesFollowRegionAndTimer(t *testing.T) {
 	if life["price"] != 2999000.0 || life["instead"] != nil || late["offer_ends_at"] != nil || late["expired"] != true {
 		t.Fatalf("the offer must really end: %v %v", life, late["expired"])
 	}
-	if st, _ := r.call("", "GET", "/v1/paywall", nil); st != 401 {
-		t.Fatal(st)
+	// before sign-in: the same prices, no timer yet, no account data
+	st, raw := r.call("", "GET", "/v1/paywall?region=KZ&lang=ru&install=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", nil)
+	var open m
+	if err := json.Unmarshal(raw, &open); err != nil || st != 200 || open["offer_ends_at"] != nil || open["expired"] != false || planOf(open, "life")["price"] != 2299000.0 || planOf(open, "life")["limited"] != false {
+		t.Fatalf("before sign-in: %d %v", st, open)
+	}
+	if st, _ := r.call("wrong", "GET", "/v1/paywall", nil); st != 401 {
+		t.Fatal("a wrong token must be refused:", st)
 	}
 }
 

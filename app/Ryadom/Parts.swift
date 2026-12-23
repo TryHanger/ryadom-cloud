@@ -142,57 +142,112 @@ extension UIColor {
     }
 }
 
-/// Drawing for the first screens and the paywall: people joined by threads on a lemon map.
+/// Pictures of the first screens, the paywall and the search, on one lemon map. The important part always fits, the map goes on around.
 /// The others are stock portraits (Unsplash licence), never real friends; I am my own photo as soon as there is one.
 struct PopScene: View {
-    enum Kind { case pair, many, me }
+    enum Kind { case search, path, find, many, me }
     var kind: Kind
-    var least = 0.7
     @Environment(Session.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var calm
+    private static let anya = Color(hex: 0xD92E68)
 
-    private var people: [(x: CGFloat, y: CGFloat, name: String, color: Color)] {
-        let me = Color.mine, anna = Color(hex: 0xD92E68)
-        return switch kind {
-        case .pair: [(134, 228, L("You"), me), (260, 134, "anya", anna)]
-        case .many: [(196, 196, L("You"), me), (276, 100, "anya", anna), (70, 214, "max", Color(hex: 0x0B7F75)), (326, 226, "timur", Color(hex: 0x6C4BE0)), (100, 100, "olya", Color(hex: 0xBF5600))]
-        case .me: [(196, 176, L("You"), me)]
+    /// From where to where, in the coordinates of the drawing, everything must be seen.
+    private var frame: (top: CGFloat, height: CGFloat) {
+        switch kind {
+        case .search: (66, 194)
+        case .path: (84, 184)
+        case .find: (76, 206)
+        case .many: (54, 218)
+        case .me: (60, 232)
         }
     }
 
     var body: some View {
         let mine = session.me.flatMap { session.avatars[$0.id] }.flatMap(UIImage.init(data:))
-        Canvas { g, size in
-            let k = min(size.width / 393, max(least, size.height / 330)) // everyone stays inside, the map goes on around
-            g.translateBy(x: (size.width - 393 * k) / 2, y: (size.height - 330 * k) / 2)
-            g.scaleBy(x: k, y: k)
-            g.fill(Path(CGRect(x: -400, y: -400, width: 1200, height: 1200)), with: .color(.pop))
-            var roads = Path()
-            for i in -3...6 { let y = CGFloat(i) * 98 + 8; roads.move(to: .init(x: -220, y: y)); roads.addLine(to: .init(x: 620, y: y - 128)) }
-            for i in -2...4 { let x = CGFloat(i) * 120 + 20; roads.move(to: .init(x: x, y: -200)); roads.addLine(to: .init(x: x + 138, y: 500)) }
-            g.stroke(roads, with: .color(.popRoad), lineWidth: 12)
-            g.stroke(Path { $0.move(to: .init(x: -220, y: 330)); $0.addCurve(to: .init(x: 250, y: 292), control1: .init(x: -60, y: 210), control2: .init(x: 130, y: 330)); $0.addCurve(to: .init(x: 620, y: 300), control1: .init(x: 370, y: 254), control2: .init(x: 400, y: 236)) }, with: .color(.popRiver), lineWidth: 34)
-            let me = people[0], from = CGPoint(x: me.x, y: me.y)
-            if kind == .me {
-                for r in [104.0, 70.0] { g.fill(Path(ellipseIn: CGRect(x: me.x - r, y: me.y - r, width: r * 2, height: r * 2)), with: .color(.popThread.opacity(0.15))) }
-            }
-            for p in people.dropFirst() {
-                let to = CGPoint(x: p.x, y: p.y)
-                g.stroke(Path { $0.move(to: from); $0.addLine(to: to) }, with: .linearGradient(Gradient(colors: [.popThread, p.color]), startPoint: from, endPoint: to), lineWidth: 7)
-            }
-            for p in people {
-                for (r, c) in [(38.0, p.color), (34.0, Color.white), (31.0, p.color)] { g.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(c)) }
-                let isMe = p.x == me.x && p.y == me.y
-                if let photo = isMe ? mine : UIImage(named: "portrait-" + p.name) {
-                    let k = 62 / min(photo.size.width, photo.size.height), w = photo.size.width * k, h = photo.size.height * k
-                    var round = g
-                    round.clip(to: Path(ellipseIn: CGRect(x: p.x - 31, y: p.y - 31, width: 62, height: 62)))
-                    round.draw(Image(uiImage: photo), in: CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h))
-                } else {
-                    g.draw(Text(p.name).font(.custom("Geologica-SemiBold", fixedSize: 19)).foregroundStyle(.white), at: .init(x: p.x, y: p.y))
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: calm || kind == .path || kind == .many || kind == .me)) { t in
+            Canvas { g, size in
+                let k = min(size.width / 393, size.height / frame.height, 1.3)
+                g.translateBy(x: (size.width - 393 * k) / 2, y: (size.height - frame.height * k) / 2 - frame.top * k)
+                g.scaleBy(x: k, y: k)
+                land(g)
+                switch kind {
+                case .search: search(g, t.date.timeIntervalSinceReferenceDate, mine)
+                case .path: path(g)
+                case .find: find(g, t.date.timeIntervalSinceReferenceDate)
+                case .many: many(g, mine)
+                case .me:
+                    for r in [104.0, 70.0] { g.dot(.init(x: 196, y: 176), r, .popThread.opacity(0.15)) }
+                    g.me(.init(x: 196, y: 176), 38, mine)
                 }
             }
         }
         .accessibilityHidden(true)
+    }
+
+    private func land(_ g: GraphicsContext) {
+        g.fill(Path(CGRect(x: -1200, y: -1200, width: 2800, height: 2800)), with: .color(.pop))
+        var roads = Path()
+        for i in -9...12 { let y = CGFloat(i) * 98 + 8; roads.move(to: .init(x: -620, y: y + 61)); roads.addLine(to: .init(x: 1020, y: y - 189)) }
+        for i in -7...9 { let x = CGFloat(i) * 120 + 20; roads.move(to: .init(x: x - 118, y: -800)); roads.addLine(to: .init(x: x + 276, y: 1200)) }
+        g.stroke(roads, with: .color(.popRoad), lineWidth: 12)
+        g.stroke(Path { $0.move(to: .init(x: -620, y: 400)); $0.addCurve(to: .init(x: 250, y: 312), control1: .init(x: -60, y: 210), control2: .init(x: 130, y: 350)); $0.addCurve(to: .init(x: 1020, y: 330), control1: .init(x: 370, y: 274), control2: .init(x: 600, y: 236)) }, with: .color(.popRiver), lineWidth: 34)
+    }
+
+    /// Three circles that grow and fade, one after another.
+    private func waves(_ g: GraphicsContext, _ time: Double, _ at: CGPoint, _ r: CGFloat, filled: Bool) {
+        for n in 0..<3 {
+            let life = calm ? Double(n + 1) / 3.4 : (time / 3.6 + Double(n) / 3).truncatingRemainder(dividingBy: 1), now = r * (0.3 + 0.7 * life)
+            let circle = Path(ellipseIn: CGRect(x: at.x - now, y: at.y - now, width: now * 2, height: now * 2))
+            if filled { g.fill(circle, with: .color(.popThread.opacity(0.42 * (1 - life)))) } else { g.stroke(circle, with: .color(.popThread.opacity(0.7 * (1 - life))), lineWidth: 3) }
+        }
+    }
+
+    private func search(_ g: GraphicsContext, _ time: Double, _ mine: UIImage?) {
+        let from = CGPoint(x: 84, y: 218), to = CGPoint(x: 236, y: 142)
+        waves(g, time, to, 112, filled: true)
+        let thread = Path { $0.move(to: from); $0.addCurve(to: to, control1: .init(x: 120, y: 262), control2: .init(x: 176, y: 238)) }
+        g.stroke(thread, with: .color(.white), style: .init(lineWidth: 15, lineCap: .round))
+        g.stroke(thread, with: .color(.popThread), style: .init(lineWidth: 8, lineCap: .round))
+        g.me(from, 31, mine)
+        g.face("anya", to, 58, Self.anya)
+        g.fill(Path(roundedRect: CGRect(x: 154, y: 190, width: 164, height: 42), cornerRadius: 21), with: .color(.night))
+        g.draw(Text(Image(systemName: "magnifyingglass")).font(.system(size: 17, weight: .bold)).foregroundStyle(Color.lemon), at: .init(x: 178, y: 211))
+        g.draw(Text(verbatim: "+7 ••• ••• 42").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white), at: .init(x: 249, y: 211))
+    }
+
+    private func path(_ g: GraphicsContext) {
+        let way = Path { $0.addLines([(54, 236), (142, 218), (124, 128), (206, 111), (220, 180), (290, 166)].map { CGPoint(x: $0.0, y: $0.1) }) }
+        g.stroke(way, with: .color(.white), style: .init(lineWidth: 18, lineCap: .round, lineJoin: .round))
+        g.stroke(way, with: .color(Self.anya), style: .init(lineWidth: 10, lineCap: .round, lineJoin: .round))
+        for (at, label, time, place) in [(CGPoint(x: 54, y: 236), CGPoint(x: 54, y: 199), "8:40", L("Home")), (CGPoint(x: 165, y: 119.5), CGPoint(x: 172, y: 160), "13:05", L("Café"))] {
+            g.dot(at, 11, Self.anya); g.dot(at, 6, .white)
+            g.sign(time, place, label, back: .white, front: .night, dim: Color(hex: 0x5E577F))
+        }
+        g.face("anya", .init(x: 290, y: 166), 46, Self.anya)
+    }
+
+    /// Only circles and marks: nothing here looks like a person already found.
+    private func find(_ g: GraphicsContext, _ time: Double) {
+        let center = CGPoint(x: 196, y: 172)
+        waves(g, time, center, 150, filled: false)
+        for to in [CGPoint(x: 88, y: 118), CGPoint(x: 312, y: 120), CGPoint(x: 296, y: 242)] {
+            g.stroke(Path { $0.move(to: center); $0.addLine(to: to) }, with: .color(.popThread), style: .init(lineWidth: 5, lineCap: .round, dash: [0.1, 12]))
+            g.dot(to, 23, .pop)
+            g.stroke(Path(ellipseIn: CGRect(x: to.x - 23, y: to.y - 23, width: 46, height: 46)), with: .color(.popThread), style: .init(lineWidth: 3.5, dash: [6, 6]))
+            g.draw(Text(Image(systemName: "mappin")).font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.popThread), at: to)
+        }
+        g.dot(center, 43, .white); g.dot(center, 38, .mine)
+        g.draw(Text(Image(systemName: "magnifyingglass")).font(.system(size: 34, weight: .semibold)).foregroundStyle(.white), at: center)
+    }
+
+    private func many(_ g: GraphicsContext, _ mine: UIImage?) {
+        let me = CGPoint(x: 196, y: 176)
+        let people: [(CGPoint, String, Color)] = [(.init(x: 288, y: 104), "anya", Self.anya), (.init(x: 78, y: 214), "max", Color(hex: 0x0B7F75)), (.init(x: 316, y: 222), "timur", Color(hex: 0x6C4BE0)), (.init(x: 104, y: 104), "olya", Color(hex: 0xBF5600))]
+        for (to, _, color) in people {
+            g.stroke(Path { $0.move(to: me); $0.addLine(to: to) }, with: .linearGradient(Gradient(colors: [.popThread, color]), startPoint: me, endPoint: to), lineWidth: 7)
+        }
+        for (to, name, color) in people { g.face(name, to, 40, color) }
+        g.me(me, 34, mine)
     }
 }
 
@@ -215,10 +270,27 @@ private extension GraphicsContext {
     func dot(_ at: CGPoint, _ r: CGFloat, _ color: Color) { fill(Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2)), with: .color(color)) }
     func face(_ name: String, _ at: CGPoint, _ r: CGFloat, _ color: Color) {
         dot(at, r, color); dot(at, r - 4, .white)
-        let box = CGRect(x: at.x - r + 7, y: at.y - r + 7, width: r * 2 - 14, height: r * 2 - 14)
+        photo(Image("portrait-" + name), at, r - 7)
+    }
+    private func photo(_ image: Image, _ at: CGPoint, _ r: CGFloat) {
+        let box = CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2)
         var round = self
         round.clip(to: Path(ellipseIn: box))
-        round.draw(Image("portrait-" + name), in: box)
+        round.draw(image, in: box)
+    }
+    /// My own circle: the photo if there is one. It is always square, see `square` in Pages.
+    func me(_ at: CGPoint, _ r: CGFloat, _ mine: UIImage?) {
+        dot(at, r, .mine); dot(at, r - 4.5, .white)
+        if let mine { photo(Image(uiImage: mine), at, r - 6) } else {
+            draw(Text(L("You")).font(.custom("Geologica-SemiBold", fixedSize: r * 0.54)).foregroundStyle(Color.mine), at: at)
+        }
+    }
+    /// A small card on the way: the time and the place.
+    func sign(_ time: String, _ place: String, _ at: CGPoint, back: Color = .card, front: Color = .ink, dim: Color = .quiet) {
+        let a = resolve(Text(verbatim: time).font(.system(size: 14, weight: .bold)).foregroundStyle(front)), b = resolve(Text(verbatim: place).font(.system(size: 12.5)).foregroundStyle(dim))
+        let all = CGSize(width: 300, height: 60), w = max(a.measure(in: all).width, b.measure(in: all).width) + 24
+        fill(Path(roundedRect: CGRect(x: at.x - w / 2, y: at.y - 21, width: w, height: 42), cornerRadius: 14), with: .color(back))
+        draw(a, at: .init(x: at.x, y: at.y - 8)); draw(b, at: .init(x: at.x, y: at.y + 9))
     }
     /// The passed part of a way; returns where it ends now.
     func trail(_ way: Path, from: CGPoint, _ done: Double, _ color: Color, inside: Color) -> CGPoint {
@@ -288,7 +360,7 @@ struct SecretsScene: View {
     }
 }
 
-/// A friend's path draws itself over a drawn city. Only a line: the app shows no times or stops.
+/// A friend's path draws itself over a drawn city, with times and stops, as on the map later.
 struct RouteScene: View {
     var covered: CGFloat
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -304,6 +376,10 @@ struct RouteScene: View {
                 city(g)
                 let color = Color(hex: 0xD92E68), done = still || calm ? 1 : City.ease((t.date.timeIntervalSince(start) - 0.4) / 4.5)
                 let end = g.trail(Self.route, from: City.at(82, 470), done, color, inside: .white)
+                for (share, x, y, dx, dy, time, place) in [(0.036, 82, 440, 66, 16, "8:40", L("Home")), (0.287, 226, 372, 78, 0, "9:15–12:50", L("Work")), (0.62, 82, 236, 62, 4, "13:05", L("Café"))] as [(Double, CGFloat, CGFloat, CGFloat, CGFloat, String, String)] where done > share {
+                    g.dot(City.at(x, y), 11.5, color); g.dot(City.at(x, y), 6.5, .white)
+                    g.sign(time, place, City.at(x + dx, y + dy))
+                }
                 g.face("anya", end, 39, color)
             }
         }
@@ -418,36 +494,54 @@ private struct CodeInput: UIViewRepresentable {
 
 @MainActor func hideKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 
-/// The country code is already there, the groups and the flag appear while typing.
+/// The country is chosen from a list, the groups appear while typing. `text` is always the whole number.
 struct PhoneField: View {
     @Binding var text: String
     var id: String
     var focus = false
+    @State private var entry = PhoneEntry(region: Locale.current.region?.identifier ?? "")
     @Environment(\.isEnabled) private var enabled
-    static let region = Locale.current.region?.identifier ?? ""
 
     var body: some View {
-        let start = PhoneNumber.start(region: Self.region)
-        HStack(spacing: 10) {
-            Group {
-                if let flag = PhoneNumber(text).flag { Text(flag).font(.title2) } else { Image(systemName: "phone.fill").foregroundStyle(Color.quiet) }
+        HStack(spacing: 8) {
+            Menu {
+                Picker(L("Country"), selection: Binding(get: { entry.country?.region ?? "" }, set: { r in entry.choose(PhoneCountry.all.first { $0.region == r }) })) {
+                    ForEach(PhoneCountry.all) { c in Text(verbatim: "\(c.flag) \(name(c.region)) +\(c.code)").tag(c.region) }
+                    Text(L("Another country")).tag("")
+                }
+            } label: {
+                HStack(spacing: 7) {
+                    if let c = entry.country { Text(c.flag).font(.title2); Text(verbatim: "+" + c.code).font(.title3.weight(.semibold)) } else { Image(systemName: "globe").font(.title3) }
+                    Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Color.quiet)
+                }
+                .lineLimit(1).fixedSize().foregroundStyle(Color.ink).padding(.horizontal, 13).modifier(Edge())
             }
-            .frame(width: 32).accessibilityHidden(true)
-            PhoneInput(text: $text, id: id, focus: focus)
-            if enabled, text.count > start.count {
-                Button { text = start } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.quiet).frame(width: 44, height: 44) }
-                    .accessibilityLabel(L("Clear")).accessibilityIdentifier("clear-number")
+            .accessibilityLabel(entry.country.map { L("Country") + ": " + name($0.region) + ", +" + $0.code } ?? L("Another country")).accessibilityIdentifier("country")
+            HStack(spacing: 0) {
+                PhoneInput(entry: $entry, id: id, focus: focus)
+                if enabled, !entry.rest.isEmpty {
+                    Button { entry.type("") } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.quiet).frame(width: 44, height: 44) }
+                        .accessibilityLabel(L("Clear")).accessibilityIdentifier("clear-number")
+                }
             }
+            .padding(.leading, 16).padding(.trailing, 4).frame(maxWidth: .infinity).modifier(Edge())
         }
-        .frame(height: 64).padding(.leading, 14).padding(.trailing, 6)
-        .background(Color.card, in: .rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Color.hairline, lineWidth: 1.5) }
-        .onAppear { if text.isEmpty { text = start } }
+        .onChange(of: entry) { _, now in text = now.number }
+        .onChange(of: text) { _, now in if now.isEmpty, !entry.number.isEmpty { entry.type("") } }
+    }
+
+    private func name(_ region: String) -> String { Locale.current.localizedString(forRegionCode: region) ?? region }
+
+    private struct Edge: ViewModifier {
+        func body(content: Content) -> some View {
+            content.frame(height: 60).background(Color.card, in: .rect(cornerRadius: 20))
+                .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Color.hairline, lineWidth: 1.5) }
+        }
     }
 }
 
 private struct PhoneInput: UIViewRepresentable {
-    @Binding var text: String
+    @Binding var entry: PhoneEntry
     var id: String
     var focus: Bool
 
@@ -456,10 +550,10 @@ private struct PhoneInput: UIViewRepresentable {
         f.delegate = context.coordinator
         f.textColor = UIColor(Color.ink)
         f.tintColor = UIColor(Color.accent)
-        f.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: UIFont(name: "Geologica-SemiBold", size: 23) ?? .boldSystemFont(ofSize: 23))
+        f.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: UIFont(name: "Geologica-SemiBold", size: 21) ?? .boldSystemFont(ofSize: 21))
         f.adjustsFontForContentSizeCategory = true
         f.adjustsFontSizeToFitWidth = true
-        f.minimumFontSize = 15
+        f.minimumFontSize = 14
         f.keyboardType = .phonePad
         f.textContentType = .telephoneNumber
         f.accessibilityLabel = L("Phone number")
@@ -470,37 +564,44 @@ private struct PhoneInput: UIViewRepresentable {
     }
 
     func updateUIView(_ f: UITextField, context: Context) {
-        context.coordinator.text = $text
+        context.coordinator.entry = $entry
         f.isEnabled = context.environment.isEnabled
         f.alpha = f.isEnabled ? 1 : 0.6
-        if f.text != text { f.text = text }
+        f.placeholder = entry.country?.example
+        if f.text != entry.rest { f.text = entry.rest }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+    func makeCoordinator() -> Coordinator { Coordinator(entry: $entry) }
 
     @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
-        var text: Binding<String>
-        init(text: Binding<String>) { self.text = text }
+        var entry: Binding<PhoneEntry>
+        init(entry: Binding<PhoneEntry>) { self.entry = entry }
 
         func textField(_ f: UITextField, shouldChangeCharactersIn range: NSRange, replacementString new: String) -> Bool {
             let old = (f.text ?? "") as NSString, digits = { (s: String) in s.filter(\.isNumber).count }
-            if digits(new) >= 10 { return set(f, PhoneNumber(new, region: PhoneField.region).text) } // pasted or suggested by the iPhone
-            // a plus typed out of habit: the person starts from the country code
-            if new == "+" { return digits(old as String) <= digits(PhoneNumber.start(region: PhoneField.region)) ? set(f, "+") : false }
+            var next = entry.wrappedValue
+            if new.count > 1, new.contains("+") || digits(new) >= 10 { // pasted or suggested by the iPhone
+                next.type(new, pasted: true)
+                return set(f, next)
+            }
+            if new == "+", digits(old as String) > 0 { return false }
             var head = old.substring(to: range.location)
             if new.isEmpty, digits(old.substring(with: range)) == 0, let i = head.lastIndex(where: \.isNumber) { head = String(head[..<i]) } // a space goes with its digit
             head += new
-            return set(f, PhoneNumber(head + old.substring(from: NSMaxRange(range))).text, after: digits(head))
+            let before = next.country
+            next.type(head + old.substring(from: NSMaxRange(range)))
+            return set(f, next, after: before == next.country ? digits(head) : .max)
         }
 
         /// The cursor stays after the digit it was after.
-        private func set(_ f: UITextField, _ nice: String, after digits: Int = .max) -> Bool {
+        private func set(_ f: UITextField, _ next: PhoneEntry, after digits: Int = .max) -> Bool {
+            let nice = next.rest
             f.text = nice
             var at = 0, seen = 0
             for c in nice { if c.isNumber { if seen == digits { break }; seen += 1 }; at += 1 }
             if at > 0, at < nice.count, Array(nice)[at - 1] == " " { at -= 1 }
             if let p = f.position(from: f.beginningOfDocument, offset: at) { f.selectedTextRange = f.textRange(from: p, to: p) }
-            text.wrappedValue = nice
+            entry.wrappedValue = next
             return false
         }
     }
@@ -522,6 +623,41 @@ struct ErrorLine: View {
     }
 }
 
+/// A message that stays until the matter is settled.
+struct StatusCard<Action: View>: View {
+    var icon: String
+    var title: String
+    var text: String
+    var color = Color.ink
+    @ViewBuilder var action: Action
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon).font(.system(size: 19, weight: .semibold)).foregroundStyle(color).frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                Text(text).font(.footnote).foregroundStyle(Color.quiet)
+                action.font(.subheadline.weight(.semibold)).foregroundStyle(Color.accent).frame(minHeight: 38)
+            }
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Color.card.shadow(.drop(color: .night.opacity(0.16), radius: 9, y: 4)), in: .rect(cornerRadius: 22))
+    }
+}
+
+extension StatusCard where Action == EmptyView {
+    init(icon: String, title: String, text: String, color: Color = .ink) { self.init(icon: icon, title: title, text: text, color: color) { EmptyView() } }
+}
+
+/// The mark of what comes with the subscription.
+struct PremiumTag: View {
+    var body: some View {
+        Label { Text(verbatim: "Premium") } icon: { Image(systemName: "star.fill").imageScale(.small) }
+            .labelStyle(.titleAndIcon).font(.footnote.weight(.semibold)).lineLimit(1).fixedSize()
+            .padding(.horizontal, 9).padding(.vertical, 4).foregroundStyle(Color.night).background(Color.lemon, in: .capsule)
+    }
+}
+
 /// White rounded block of rows.
 struct Block<Content: View>: View {
     @ViewBuilder var content: Content
@@ -532,7 +668,6 @@ struct Block<Content: View>: View {
 
 struct RowLabel: View {
     var icon: String?
-    var tile = Color(hex: 0x5A5480)
     var title: String
     var sub = ""
     var value = ""
@@ -540,7 +675,7 @@ struct RowLabel: View {
     var danger = false
     var body: some View {
         HStack(spacing: 13) {
-            if let icon { Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(width: 32, height: 32).background(tile, in: .rect(cornerRadius: 10)) }
+            if let icon { Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(danger ? Color.danger : .ink).frame(width: 34, height: 34).background(Color.soft, in: .rect(cornerRadius: 11)) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).foregroundStyle(danger ? Color.danger : .ink)
                 if !sub.isEmpty { Text(sub).font(.footnote).foregroundStyle(Color.quiet) }

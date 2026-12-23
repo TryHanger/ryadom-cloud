@@ -9,8 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// funnel is the way from the first launch to a purchase, in order.
-var funnel = []string{"app_open", "intro_done", "signed_in", "location_allowed", "invite_shared", "friend_added", "paywall_view", "paywall_buy", "purchased"}
+// funnel is the way of a new person, in order: the purchase screen comes before sign-in.
+var funnel = []string{"app_open", "intro_done", "paywall_view", "paywall_buy", "signed_in", "purchased", "location_allowed", "invite_shared", "friend_added"}
 
 var eventNames = append([]string{"location_denied", "paywall_close"}, funnel...)
 
@@ -42,9 +42,9 @@ func (s *Server) postEvents(r *http.Request) (any, error) {
 			return nil, err
 		}
 		user = &who.UserID
-		if c := s.remote.Load(); c != nil {
-			variant = c.variant(who.UserID).Key
-		}
+	}
+	if c := s.remote.Load(); c != nil {
+		variant = c.variant(in.Install).Key
 	}
 	now := time.Now().UTC()
 	rows := [][]any{}
@@ -59,7 +59,7 @@ func (s *Server) postEvents(r *http.Request) (any, error) {
 	}
 	return none{}, pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
 		if user != nil { // the steps before sign-in belong to the same person and go away with the account
-			if _, err := tx.Exec(r.Context(), `UPDATE events SET user_id = $2, variant = $3 WHERE install_id = $1 AND user_id IS NULL`, in.Install, user, variant); err != nil {
+			if _, err := tx.Exec(r.Context(), `UPDATE events SET user_id = $2 WHERE install_id = $1 AND user_id IS NULL`, in.Install, user); err != nil {
 				return err
 			}
 		}

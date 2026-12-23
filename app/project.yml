@@ -26,15 +26,15 @@ targets:
       properties:
         CFBundleDisplayName: Ryadom
         CFBundleLocalizations: [en, ru]
-        UILaunchScreen: { UIColorName: "" }
+        UILaunchScreen: { UIColorName: Launch, UIImageName: Logo }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIAppFonts: [Geologica-SemiBold.ttf]
         UIBackgroundModes: [fetch, location]
         BGTaskSchedulerPermittedIdentifiers: [app.ryadom.battery]
         ServerURL: "http://127.0.0.1:8080"
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
-        NSLocationWhenInUseUsageDescription: "Friends you choose will see where you are. You can turn this off at any time."
-        NSLocationAlwaysAndWhenInUseUsageDescription: "Friends you choose will see you even when the app is closed. The location updates only when you move."
+        NSLocationWhenInUseUsageDescription: "Friends will see you on the map, and you will see how far they are."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Friends will see you even when the app is closed. The location updates only when you move."
   RyadomUITests:
     type: bundle.ui-testing
     platform: iOS

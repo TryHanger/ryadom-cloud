@@ -3,25 +3,28 @@ import SwiftUI
 
 /// One screen for every occasion: the server sends the title, the list and the prices.
 /// Prices are ours until the products exist in App Store Connect; then the amounts come from Apple (stage 6).
+/// Choosing a plan must not move anything: every line that depends on the plan keeps the room of its longest text.
 struct Paywall: View {
     var selling: Selling
     @Environment(AppState.self) private var app
     @Environment(Session.self) private var session
     @Environment(\.dynamicTypeSize) private var size
-    @ScaledMetric(relativeTo: .caption2) private var tiny = 9.0 // smaller than the smallest system style
     @State private var plan: String?
     @State private var confirming = false
+    @State private var failed = false
 
     var body: some View {
-        ScrollViewReader { scroll in ScrollView {
-            VStack(spacing: 0) {
-                PopScene(kind: ["history", "search"].contains(selling.trigger) ? .pair : .many, least: 0.45).frame(height: 118)
-                if let shop = session.shop { content(shop) } else { waiting }
+        GeometryReader { g in
+            ScrollView {
+                VStack(spacing: 0) {
+                    if let shop = session.shop {
+                        if !size.isAccessibilitySize { PopScene(kind: picture(shop)).frame(minHeight: 96, maxHeight: .infinity).clipped() }
+                        content(shop).fixedSize(horizontal: false, vertical: true)
+                    } else { waiting }
+                }
+                .frame(minHeight: g.size.height)
             }
-        }
-        .scrollBounceBehavior(.basedOnSize).ignoresSafeArea(edges: .top)
-        // on a small screen or with large text: the conditions of the chosen plan must be in sight
-        .onChange(of: session.shop.flatMap { chosen($0)?.id }, initial: true) { _, id in if let id, plan != nil || id == "week" { withAnimation { scroll.scrollTo(id) } } }
+            .scrollBounceBehavior(.basedOnSize)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if let shop = session.shop { bottom(shop) } }
         .overlay(alignment: .topTrailing) {
@@ -33,10 +36,11 @@ struct Paywall: View {
         .sensoryFeedback(.selection, trigger: plan)
         .task { await session.loadShop() }
         .onAppear { session.paywallShown(selling.trigger, auto: selling.auto) }
-        .onDisappear { if session.me?.premium != true { session.paywallClosed(selling.trigger, auto: selling.auto) } }
+        .onDisappear { if session.me?.premium != true, session.paidPlan == nil { session.paywallClosed(selling.trigger, auto: selling.auto) } }
         .alert(L("Purchases are not connected yet"), isPresented: $confirming) {
             #if DEBUG
             Button(L("Turn on for testing")) { Task { await buy() } }
+            Button(L("Show a payment error")) { withAnimation { failed = true } }
             #endif
             Button(L("Cancel"), role: .cancel) {}
         } message: { Text(L("Apple’s payment sheet will appear here. No money is charged now.")) }
@@ -44,10 +48,18 @@ struct Paywall: View {
 
     private func chosen(_ shop: Shop) -> Shop.Plan? { shop.plans.first { $0.id == plan ?? shop.defaultPlan } ?? shop.plans.first }
 
+    private func picture(_ shop: Shop) -> PopScene.Kind {
+        switch shop.screen(selling.trigger)?.feature {
+        case "search": .search
+        case "history": .path
+        default: .many
+        }
+    }
+
     #if DEBUG
     private func buy() async {
         guard let shop = session.shop, let p = chosen(shop) else { return }
-        guard await app.run({ try await session.buyForTest(plan: p.id, trigger: selling.trigger) }) else { return }
+        do { try await session.buyForTest(plan: p.id, trigger: selling.trigger) } catch { withAnimation { failed = true }; return }
         switch selling.trigger {
         case "friend_limit": await app.invite()
         case "history":
@@ -56,7 +68,7 @@ struct Paywall: View {
         case "search": app.selling = nil // the search page goes on by itself
         default:
             app.selling = nil
-            app.say(L("Premium is on"), good: true)
+            if session.phase == .signedIn { app.say(L("Premium is on"), good: true) } // before signing in the next page says it
         }
     }
     #endif
@@ -67,105 +79,141 @@ struct Paywall: View {
             Text(L("Loading prices…")).foregroundStyle(Color.quiet)
             AsyncButton(L("Try again")) { await session.loadShop() }.buttonStyle(.main(.soft))
         }
-        .padding(24)
+        .padding(24).padding(.top, 60).frame(maxHeight: .infinity)
     }
 
-    private func content(_ shop: Shop) -> some View {
-        let screen = shop.screen(selling.trigger)
-        return VStack(spacing: 14) {
-            VStack(spacing: 6) {
-                Text(screen?.title ?? "").title(29)
-                Text(screen?.text ?? "").foregroundStyle(Color.quiet)
-            }
-            .multilineTextAlignment(.center)
-            VStack(spacing: 7) { ForEach(shop.list(for: screen)) { feature($0) } }
-            VStack(spacing: 8) { ForEach(shop.plans) { row($0, shop, on: $0.id == chosen(shop)?.id).id($0.id) } }
+    @ViewBuilder private func content(_ shop: Shop) -> some View {
+        let screen = shop.screen(selling.trigger), large = size.isAccessibilitySize
+        VStack(alignment: large ? .leading : .center, spacing: 14) {
+            Text(screen?.title ?? "").title(26).multilineTextAlignment(large ? .leading : .center)
+                .padding(.trailing, large ? 52 : 0) // the close button
+            if large { plans(shop) }
+            VStack(spacing: 9) { ForEach(shop.list(for: screen)) { perk($0) } }
+            if !large { plans(shop) }
         }
-        .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 8)
+        .padding(.horizontal, 20).padding(.top, large ? 24 : 16).padding(.bottom, 10)
     }
 
-    private func feature(_ f: Shop.Feature) -> some View {
-        let icon = ["live": "mappin.and.ellipse", "friends": "person.2.fill", "battery": "battery.50percent", "search": "magnifyingglass", "history": "point.topleft.down.to.point.bottomright.curvepath", "places": "house.fill", "alerts": "bell.fill", "groups": "person.3.fill"][f.key] ?? "star.fill"
-        return HStack(spacing: 12) {
-            Image(systemName: icon).font(.body.weight(.medium)).foregroundStyle(Color.accent).frame(width: 30)
-            Text(f.title).frame(maxWidth: .infinity, alignment: .leading)
-            if f.soon {
-                Text(L("Soon")).font(.footnote.weight(.semibold)).padding(.horizontal, 9).padding(.vertical, 3).background(Color.soft, in: .capsule)
-            } else {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.live).accessibilityHidden(true)
-            }
+    private func plans(_ shop: Shop) -> some View {
+        VStack(spacing: 8) { ForEach(shop.plans) { row($0, shop, on: $0.id == chosen(shop)?.id) } }
+    }
+
+    private func perk(_ f: Shop.Feature) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon(for: f.key)).font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.accent).frame(width: 38, height: 38).background(Color.accentSoft, in: .rect(cornerRadius: 12))
+            Text(f.title).font(.callout.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+            if f.soon { Text(L("Soon")).font(.footnote.weight(.semibold)).padding(.horizontal, 9).padding(.vertical, 3).background(Color.soft, in: .capsule) }
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func money(_ hundredths: Int, _ shop: Shop) -> String {
-        let whole = hundredths % 100 == 0
-        return (Decimal(hundredths) / 100).formatted(.currency(code: shop.currency).presentation(.narrow).precision(.fractionLength(whole ? 0 : 2)))
-    }
+    private func money(_ hundredths: Int, _ shop: Shop) -> String { moneyText(hundredths, shop.currency) }
 
-    /// The sum that will be charged is the largest; comparisons are small, as Apple asks.
     private func row(_ p: Shop.Plan, _ shop: Shop, on: Bool) -> some View {
-        let quiet = on ? Color.onAccent.opacity(0.85) : .quiet
-        let month = (p.price + 11) / 12
-        let monthly = money(month < 10000 ? month : (month + 99) / 100 * 100, shop) // cents only matter in small sums
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
-        return Button { withAnimation(.snappy(duration: 0.2)) { plan = p.id } } label: {
-            layout {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 8) {
-                        Text(p.id == "week" ? L("Week") : p.id == "year" ? L("Year") : L("Forever")).font(.headline)
-                        if p.save > 0 {
-                            Text(L("Save \(p.save.formatted(.percent))")).font(.footnote.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 2)
-                                .foregroundStyle(Color(hex: 0x1A1440)).background(Color(hex: 0xFFE14A), in: .capsule)
+        Button { plan = p.id; failed = false } label: {
+            HStack(spacing: 11) {
+                Circle().strokeBorder(on ? Color.accent : .quiet, lineWidth: on ? 7 : 2).frame(width: 22, height: 22)
+                let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+                layout {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 8) {
+                            Text(p.id == "week" ? L("Week") : p.id == "year" ? L("Year") : L("Forever")).font(.headline)
+                            if p.save > 0 {
+                                Text(L("Save \(p.save.formatted(.percent))")).font(.caption.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 2)
+                                    .foregroundStyle(Color.night).background(Color.lemon, in: .capsule)
+                            }
                         }
+                        under(p, shop).font(.caption).foregroundStyle(Color.ink)
                     }
-                    if p.id == "year" { Text(L("compared with weekly")).font(.footnote).foregroundStyle(quiet) }
-                    if p.limited, let end = shop.offerEndsAt { Countdown(end: end).font(.footnote).foregroundStyle(quiet) }
+                    if !size.isAccessibilitySize { Spacer(minLength: 0) }
+                    Text(money(p.price, shop)).font(.display(20, .title3)).tracking(-0.6).monospacedDigit()
                 }
-                if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-                    Text(money(p.price, shop)).font(.display(21, .title3)).tracking(-0.7)
-                    if let then = p.then { Text(L("then \(money(then, shop)) a week")).font(.system(size: tiny)).foregroundStyle(quiet) }
-                    if let old = p.instead { Text(money(old, shop)).strikethrough().font(.footnote).foregroundStyle(quiet).accessibilityLabel(L("Later \(money(old, shop))")) }
-                    if p.id == "year" { Text(L("\(monthly) a month")).font(.footnote).foregroundStyle(quiet) }
-                }
+                .lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
             }
-            .lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.75)
-            .padding(.horizontal, 16).padding(.vertical, 7).frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-            .foregroundStyle(on ? Color.onAccent : .ink).background(on ? Color.accent : .card, in: .rect(cornerRadius: 22))
+            .padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .foregroundStyle(Color.ink).background(on ? Color.accentSoft : .card, in: .rect(cornerRadius: 19))
+            .overlay { RoundedRectangle(cornerRadius: 19).strokeBorder(on ? Color.accent : .hairline, lineWidth: on ? 2.5 : 1.5) }
         }
         .buttonStyle(.press).accessibilityElement(children: .combine).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("plan-" + p.id)
     }
 
+    @ViewBuilder private func under(_ p: Shop.Plan, _ shop: Shop) -> some View {
+        if let then = p.then { Text(L("Then \(money(then, shop)) a week")) }
+        else if p.id == "year" {
+            let month = money(Shop.monthly(p.price), shop)
+            Text(L("Works out to \(month) a month"))
+        }
+        else if p.limited, let end = shop.offerEndsAt, let later = p.instead { Countdown(end: end, later: money(later, shop)) }
+        else { Text(L("One payment")) }
+    }
+
+    private func promise(_ p: Shop.Plan, _ shop: Shop) -> String {
+        let price = money(p.price, shop)
+        return switch selling.trigger {
+        case "search": L("Search by number for \(price)")
+        case "history": L("See paths for \(price)")
+        case "friend_limit": L("Invite more for \(price)")
+        default: L("Get Premium for \(price)")
+        }
+    }
+
+    /// What will be charged and when, next to the button, as Apple asks.
+    private func terms(_ p: Shop.Plan, _ shop: Shop) -> String {
+        let price = money(p.price, shop)
+        if let then = p.then { return L("\(price), then \(money(then, shop)) a week, auto-renews") }
+        return p.id == "year" ? L("\(price) a year, auto-renews") : L("\(price) once, never renews")
+    }
+
     private func bottom(_ shop: Shop) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 7) {
+            if failed {
+                StatusCard(icon: "exclamationmark.triangle", title: L("Payment didn’t go through"), text: L("You weren’t charged. Try again or check your payment method in Apple settings."), color: .danger)
+                    .accessibilityIdentifier("payment-failed")
+            }
             if let p = chosen(shop) {
-                Button(p.id == "week" ? L("Start for \(money(p.price, shop))") : L("Buy for \(money(p.price, shop))")) {
+                Button {
                     session.track("paywall_buy", trigger: selling.trigger, plan: p.id)
+                    failed = false
                     confirming = true
-                }
-                .buttonStyle(.main).accessibilityIdentifier("buy")
+                } label: { oneOf(shop, p) { promise($0, shop) } }
+                .buttonStyle(.main).accessibilityLabel(promise(p, shop)).accessibilityIdentifier("buy")
+                oneOf(shop, p) { terms($0, shop) }.font(.footnote).multilineTextAlignment(.center)
             }
-            HStack(spacing: 12) {
-                AsyncButton(L("Restore")) { await app.run { try await session.loadMe(); app.say(session.me?.premium == true ? L("Premium is on") : L("No purchases found"), good: session.me?.premium == true) } }
-                    .font(.footnote).underline().foregroundStyle(Color.quiet).frame(minHeight: 44)
-                LegalLinks()
+            HStack(spacing: 16) {
+                AsyncButton(L("Restore purchases")) { await app.restore() }
+                Button(L("Terms")) { app.say(L("Terms will be written before launch")) }
+                Button(L("Privacy")) { app.say(L("The policy will be written before launch")) }
             }
+            .font(.footnote).underline().foregroundStyle(Color.quiet).frame(minHeight: 40)
             .lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 20).padding(.top, 10).background(Color.ground)
     }
+
+    /// The text of the chosen plan in the room of the largest one.
+    private func oneOf(_ shop: Shop, _ on: Shop.Plan, _ text: @escaping (Shop.Plan) -> String) -> some View {
+        ZStack { ForEach(shop.plans) { p in Text(text(p)).opacity(p.id == on.id ? 1 : 0).accessibilityHidden(p.id != on.id) } }
+    }
+}
+
+func icon(for feature: String) -> String {
+    ["live": "mappin.and.ellipse", "friends": "person.2.fill", "battery": "battery.50percent", "search": "magnifyingglass", "history": "point.topleft.down.to.point.bottomright.curvepath", "places": "house.fill", "alerts": "bell.fill", "groups": "person.3.fill"][feature] ?? "star.fill"
+}
+
+func moneyText(_ hundredths: Int, _ currency: String) -> String {
+    (Decimal(hundredths) / 100).formatted(.currency(code: currency).presentation(.narrow).precision(.fractionLength(hundredths % 100 == 0 ? 0 : 2)))
 }
 
 /// The offer really ends: when the time is up, the server gives the ordinary price.
 private struct Countdown: View {
     var end: Date
+    var later: String
     @Environment(Session.self) private var session
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { t in
             let left = max(0, Int(end.timeIntervalSince(t.date))), h = left / 3600
             let clock = String(format: "%02d:%02d:%02d", h % 24, left / 60 % 60, left % 60)
-            Text(h >= 24 ? L("\(String(h / 24)) d \(clock) left") : L("\(clock) left")).monospacedDigit()
+            Text(h >= 24 ? L("\(String(h / 24)) d \(clock) left, then \(later)") : L("\(clock) left, then \(later)")).monospacedDigit()
         }
         .task(id: end) {
             try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow) + 1))

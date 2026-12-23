@@ -31,10 +31,13 @@ final class RealServerTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-noOffers"]
         app.launch()
-        for title in ["Your friend’s whole day in one line", "Unlock every secret", "You decide who sees you", "Were you invited?"] { app.buttons["Next"].tap(); try need(app.staticTexts[title], 5) }
-        app.textFields["code"].tap(); app.textFields["code"].typeText(code)
-        XCTAssertEqual(app.textFields["code"].value as? String, code)
-        app.buttons["Use code"].tap()
+        try need(app.buttons["I have an invite code"], 10)
+        app.buttons["I have an invite code"].tap()
+        try need(app.textFields["code"], 5)
+        app.textFields["code"].tap(); app.textFields["code"].typeText(code) // the last letter opens it
+        try need(app.staticTexts["Kate invites you to the map"], 10)
+        try await Task.sleep(for: .seconds(1)) // the page has slid in
+        app.buttons["Continue"].tap()
         try need(app.buttons["Sign in with Apple"], 5)
         app.buttons["Sign in with Apple"].tap()
         try need(app.textFields["name"], 10)

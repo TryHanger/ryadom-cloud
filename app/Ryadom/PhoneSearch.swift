@@ -2,10 +2,11 @@ import Core
 import MapKit
 import SwiftUI
 
-/// Search by number. The point is always real and always allowed by its owner: at once or after a request.
+/// Search by number. The point is always real and comes from the server, at once or after a request.
 struct PhoneSearchPage: View {
     @Environment(AppState.self) private var app
     @Environment(Session.self) private var session
+    @Environment(\.dynamicTypeSize) private var size
     @State private var phone = ""
     @State private var error = ""
     @State private var requested = false
@@ -13,30 +14,7 @@ struct PhoneSearchPage: View {
     @State private var answering: PhoneRequest?
 
     var body: some View {
-        Form2 {
-            if !session.phoneRequests.isEmpty { requests }
-            if requested {
-                Label(L("Request sent"), systemImage: "checkmark.circle.fill")
-                    .font(.title2.weight(.semibold)).foregroundStyle(Color.accent).accessibilityIdentifier("request-sent")
-                Text(L("This number isn’t open for search. If its owner is in Ryadom, they’ll see your request. Once they allow it, they’ll appear on your map."))
-                    .foregroundStyle(Color.quiet)
-            } else {
-                Text(L("Search by phone number")).title()
-                Text(L("If the person allowed search by their number, you’ll see where they are. If not, they’ll get your request and decide."))
-                    .foregroundStyle(Color.quiet).padding(.bottom, 8)
-                PhoneField(text: $phone, id: "search-number", focus: session.phoneRequests.isEmpty)
-                ErrorLine(text: error)
-                Text(L("They’ll see that you looked for them.")).font(.footnote).foregroundStyle(Color.quiet)
-            }
-        } buttons: {
-            if requested {
-                Button(L("Search another number")) { requested = false; phone = "" }.buttonStyle(.main)
-                Button(L("Back to map")) { app.home() }.buttonStyle(.main(.text))
-            } else {
-                AsyncButton(L("Continue")) { await search() }.buttonStyle(.main).accessibilityIdentifier("search")
-            }
-        }
-        .navigationTitle(L("Phone search"))
+        Group { if requested { sent } else { ask } }
         .task { try? await session.loadPhoneRequests() }
         .onChange(of: phone) { error = "" }
         .onChange(of: app.selling) { _, open in
@@ -49,6 +27,50 @@ struct PhoneSearchPage: View {
             Button(L("Cancel"), role: .cancel) {}
         } message: { r in
             Text(L("\(r.name) will be added to your friends and will see where you are, your battery level and your path for the last 24 hours, starting now. You can turn this off anytime."))
+        }
+    }
+
+    private var ask: some View {
+        GeometryReader { g in
+            ScrollView {
+                VStack(spacing: 0) {
+                    if !size.isAccessibilitySize { PopScene(kind: .find).padding(.bottom, -26).frame(minHeight: 130 + g.safeAreaInsets.top, maxHeight: .infinity) }
+                    VStack(alignment: .leading, spacing: 12) {
+                        if !session.phoneRequests.isEmpty { requests }
+                        Text(L("Find a person by phone number")).title(28)
+                        Text(L("Enter a number to send a location request.")).foregroundStyle(Color.quiet)
+                        PhoneField(text: $phone, id: "search-number")
+                        ErrorLine(text: error)
+                        AsyncButton { await search() } label: {
+                            if session.me?.premium == true { Text(L("Send request")) } else { Label(L("Continue with Premium"), systemImage: "star.fill") }
+                        }
+                        .buttonStyle(.main).accessibilityIdentifier("search")
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 22).padding(.top, size.isAccessibilitySize ? 70 + g.safeAreaInsets.top : 24).padding(.bottom, 16)
+                    .background(Color.ground, in: .rect(topLeadingRadius: 32, topTrailingRadius: 32))
+                }
+                .frame(minHeight: g.size.height + g.safeAreaInsets.top)
+            }
+            .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively).ignoresSafeArea(.container, edges: .top)
+        }
+        .toolbarBackground(.hidden, for: .navigationBar)
+    }
+
+    private var sent: some View {
+        Form2 {
+            Text(L("Request sent")).title().accessibilityIdentifier("request-sent")
+            Text(PhoneNumber(phone).text).font(.headline).foregroundStyle(Color.quiet)
+            Text(L("When the answer comes, they appear on your map.")).padding(.bottom, 10)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("Not in Ryadom yet?")).font(.headline)
+                Text(L("Send them an invitation, it’s free.")).foregroundStyle(Color.quiet)
+                AsyncButton { await app.invite() } label: { Label(L("Invite"), systemImage: "square.and.arrow.up") }.buttonStyle(.main(.soft)).padding(.top, 8)
+            }
+            .padding(18).background(Color.card, in: .rect(cornerRadius: 26))
+        } buttons: {
+            Button(L("Back to map")) { app.home() }.buttonStyle(.main)
+            Button(L("Search another number")) { requested = false; phone = "" }.buttonStyle(.main(.text))
         }
     }
 
@@ -74,7 +96,7 @@ struct PhoneSearchPage: View {
     }
 
     private func search() async {
-        guard PhoneNumber(phone).isComplete else { error = L("Enter the full number with country code"); return }
+        guard PhoneNumber(phone).isComplete else { error = L("Enter the full number"); return }
         hideKeyboard()
         error = ""
         do {
@@ -170,7 +192,7 @@ struct MyNumberPage: View {
             }
             .padding(.vertical, 6).accessibilityIdentifier("allow-search")
         }
-        Text(L("When on, everyone with Premium who knows your number sees where you are. When off, they can only send a request, and you decide.")).font(.subheadline).foregroundStyle(Color.quiet)
+        Text(L("When on, everyone with Premium who knows your number sees where you are. When off, they can only send you a request.")).font(.subheadline).foregroundStyle(Color.quiet)
         if session.me?.phoneSearch == true, session.visibility != .visible {
             Text(L("You’re hidden now, so nobody will find you.")).font(.subheadline)
         }
@@ -180,12 +202,12 @@ struct MyNumberPage: View {
         Text(L("Confirm your number so that people who know it can find you or send a request.")).foregroundStyle(Color.quiet)
         PhoneField(text: $phone, id: "my-phone").disabled(sent)
         if sent {
-            TextField("000000", text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode).modifier(FieldStyle()).accessibilityLabel(L("Code"))
+            SmsCells(code: $code)
         }
         ErrorLine(text: error)
         AsyncButton(sent ? L("Confirm") : L("Get code")) {
             error = ""
-            guard PhoneNumber(phone).isComplete else { error = L("Enter the full number with country code"); return }
+            guard PhoneNumber(phone).isComplete else { error = L("Enter the full number"); return }
             do {
                 if sent { try await session.link(phone: phone, code: code) } else { try await session.sendCode(to: phone); sent = true }
             } catch { self.error = words(for: error) }
