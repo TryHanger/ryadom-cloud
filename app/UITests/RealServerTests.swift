@@ -148,6 +148,8 @@ final class RealServerTests: XCTestCase {
     @MainActor func testWalkOnHomeScreen() async throws {
         let (app, kate) = try await always()
         XCUIDevice.shared.press(.home)
+        for _ in 0..<30 where app.state == .runningForeground { try await Task.sleep(for: .seconds(1)) } // a slow Mac folds it late
+        XCTAssertNotEqual(app.state, .runningForeground)
         try await walk("home screen", 240, app, kate)
     }
 
