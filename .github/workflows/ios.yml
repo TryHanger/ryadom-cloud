@@ -44,9 +44,9 @@ jobs:
           set -o pipefail
           first="testRussianFirstLaunch testCodeTypedQuickly"; map="testRussianMapAndSettings testEnglishDark"; gestures="testGestures testPhoneSearch"; small="testSmallPhone"; phone="iPhone 17"
           case ${{ matrix.part }} in walks-first) mine=$first;; walks-map) mine=$map;; walks-gestures) mine=$gestures;;
-            walks-small) mine=$small; phone=small; xcrun simctl create small com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation; xcrun simctl bootstatus small -b >/dev/null;; # a phone that still starts loses taps *) mine=;; esac
+            walks-small) mine=$small; phone=small; xcrun simctl create small com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation; xcrun simctl bootstatus small -b >/dev/null;; *) mine=;; esac
           only=(); for t in $mine; do only+=("-only-testing:RyadomUITests/ScreensTests/$t"); done
-          # the rest, new ones too, goes to the other part
+          # the rest, new ones too, goes to the other part; the small phone is awaited above, a phone that still starts loses taps
           [ -n "$mine" ] || { only=("-only-testing:RyadomUITests/ScreensTests"); for t in $first $map $gestures $small; do only+=("-skip-testing:RyadomUITests/ScreensTests/$t"); done; }
           xcodebuild test-without-building -project Ryadom.xcodeproj -scheme Ryadom -destination "platform=iOS Simulator,name=$phone" -derivedDataPath build "${only[@]}" -resultBundlePath result.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|FAILED|SUCCEEDED"
       - name: Pictures
