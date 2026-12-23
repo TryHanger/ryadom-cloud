@@ -1,59 +1,21 @@
 name: iOS
-# Cloud Mac minutes cost money: started by hand, only the part that is needed.
-# gh workflow run ios.yml --ref main -f part=real
+# Audit branch: pictures of the unchanged app in every state.
 on:
   workflow_dispatch:
     inputs:
-      part: { type: choice, options: [real, screens, all], default: all, description: "real: real server and movement; screens: pictures" }
+      part: { type: string, default: '["FirstLaunchRu,SettingsRu","FreeRu,FirstLaunchEn","PremiumRu,SettingsEn","FirstLaunchDark,FreeDark","splash","errors","release","small","large","SettingsDark,PremiumDark","FreeEn"]' }
 permissions: { contents: read }
-concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
 jobs:
-  build:
+  audit:
     runs-on: macos-26
-    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(inputs.part == 'real' && '[\"MeetFriendAndMove\",\"Drive\",\"WalkOnHomeScreen\",\"WalkClosed\"]' || inputs.part == 'screens' && '[\"walks-first\",\"walks-map\",\"walks-gestures\",\"other-walks\"]' || '[\"MeetFriendAndMove\",\"Drive\",\"WalkOnHomeScreen\",\"WalkClosed\",\"walks-first\",\"walks-map\",\"walks-gestures\",\"other-walks\"]') }}" } } # at the same time, the build itself is short
-    timeout-minutes: 30
-    defaults: { run: { working-directory: app } }
+    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(inputs.part) }}" } }
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/strings.py && git diff --exit-code
-      - run: brew install --quiet xcodegen && xcodegen generate
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project Ryadom.xcodeproj -scheme Ryadom -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee build.log | grep -E "error:|warning:|BUILD|SUCCEEDED|FAILED" | sort -u
       - uses: actions/setup-go@v5
-        if: ${{ !contains(matrix.part, 'walks') }}
         with: { go-version-file: server/go.mod, cache-dependency-path: server/go.sum }
-      - name: Real server
-        if: ${{ !contains(matrix.part, 'walks') }}
-        run: |
-          set -o pipefail
-          brew install --quiet postgresql@17
-          export PATH="$(brew --prefix postgresql@17)/bin:$PATH" LC_ALL=C
-          initdb -D /tmp/pg -U ryadom >/dev/null && pg_ctl -D /tmp/pg -o "-p 55432" -l /tmp/pg.log -w start && createdb -h 127.0.0.1 -p 55432 -U ryadom ryadom
-          (cd ../server && go build -o /tmp/server . && DATABASE_URL="postgres://ryadom@127.0.0.1:55432/ryadom?sslmode=disable" CODE_SECRET="$(openssl rand -hex 32)" DEV_MODE=1 nohup /tmp/server > "$GITHUB_WORKSPACE/app/server.log" 2>&1 &)
-          for i in $(seq 60); do curl -sf http://127.0.0.1:8080/healthz && break; sleep 1; done
-          xcrun simctl bootstatus 'iPhone 17' -b >/dev/null
-          xcrun simctl location 'iPhone 17' set 43.238,76.889
-          xcodebuild test-without-building -project Ryadom.xcodeproj -scheme Ryadom -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build -only-testing:RyadomUITests/RealServerTests/test${{ matrix.part }} -resultBundlePath real.xcresult 2>&1 | tee real.log | grep -E "error:|Test Case|DRIVE|JOURNAL|Executed|FAILED|SUCCEEDED" || failed=1
-          xcrun simctl spawn 'iPhone 17' log show --last 5m --predicate 'subsystem == "app.ryadom"' > device.log 2>&1 || true
-          exit ${failed:-0}
-      - name: Screens
-        if: contains(matrix.part, 'walks')
-        run: |
-          set -o pipefail
-          first="testRussianFirstLaunch testCodeTypedQuickly"; map="testRussianMapAndSettings testEnglishDark"; gestures="testGestures testPhoneSearch"
-          case ${{ matrix.part }} in walks-first) mine=$first;; walks-map) mine=$map;; walks-gestures) mine=$gestures;; *) mine=;; esac
-          only=(); for t in $mine; do only+=("-only-testing:RyadomUITests/ScreensTests/$t"); done
-          # the rest, new ones too, goes to the other part
-          [ -n "$mine" ] || { only=("-only-testing:RyadomUITests/ScreensTests"); for t in $first $map $gestures; do only+=("-skip-testing:RyadomUITests/ScreensTests/$t"); done; }
-          xcodebuild test-without-building -project Ryadom.xcodeproj -scheme Ryadom -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build "${only[@]}" -resultBundlePath result.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|FAILED|SUCCEEDED"
-      - name: Pictures
-        if: always()
-        run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures || true
-      - name: Pictures from the real server
-        if: always()
-        run: xcrun xcresulttool export attachments --path real.xcresult --output-path real || true
+      - run: brew install --quiet xcodegen && cd app && xcodegen generate
+      - run: bash app/UITests/audit/run.sh '${{ matrix.part }}'
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "result-${{ matrix.part }}", path: "app/pictures\napp/real\napp/*.log", retention-days: 7, if-no-files-found: ignore }
+        with: { name: "audit-${{ strategy.job-index }}", path: "app/pictures\napp/*.log", retention-days: 7, if-no-files-found: ignore }

@@ -143,7 +143,7 @@ private struct Features: View {
             row("point.topleft.down.to.point.bottomright.curvepath", Color(hex: 0x6C4BE0), L("Path for 24 hours"), L("See how your friend got there."))
             Button(L("Next"), action: next).buttonStyle(.main).padding(.top, 24)
         }
-        .toolbarColorScheme(.dark, for: .navigationBar) // white clock on blue
+        .toolbarColorScheme(.dark, for: .navigationBar) // dark glass under the white back arrow; the clock stays black
     }
 
     private func row(_ icon: String, _ color: Color, _ title: String, _ text: String) -> some View {
