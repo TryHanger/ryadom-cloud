@@ -1,6 +1,6 @@
 #!/bin/bash
 # Free cloud Mac: copies only the app and the server of the last commit into the open repository and starts a check there.
-# The main repository stays private. Usage: bash app/tools/cloud.sh ios.yml server|walks|other-walks|all   or   bash app/tools/cloud.sh iphone.yml
+# The main repository stays private. Usage: bash app/tools/cloud.sh ios.yml real|screens|all   or   bash app/tools/cloud.sh iphone.yml
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 open=TryHanger/ryadom-cloud

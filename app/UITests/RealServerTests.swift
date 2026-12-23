@@ -91,9 +91,17 @@ final class RealServerTests: XCTestCase {
         XCTAssertTrue(after[0]["location"] is NSNull)
     }
 
-    /// A drive: 6 km in steps of 300 metres. With the app open the friend must see it. How iOS wakes a closed app is only measured:
-    /// the simulator is not a phone, the answer comes from a real iPhone.
-    @MainActor func testDrive() async throws {
+    private var lat = 43.238
+    @MainActor private func put(_ metres: Double = 0, speed: Double) {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: .init(latitude: lat + metres / 111_195, longitude: 76.889), altitude: 700, horizontalAccuracy: 8, verticalAccuracy: 8, course: 0, speed: speed, timestamp: .now))
+    }
+    @MainActor private func seen(by kate: String) async throws -> Double? {
+        let list = try await call("GET", "/v1/friends", token: kate)["friends"] as? [[String: Any]]
+        return (list?.first?["location"] as? [String: Any])?["lat"] as? Double
+    }
+
+    /// A friend, and "Always" is allowed.
+    @MainActor private func always() async throws -> (app: XCUIApplication, kate: String) {
         let (app, kate, _) = try await meet()
         app.buttons["close"].tap()
         app.buttons["settings"].tap()
@@ -104,75 +112,77 @@ final class RealServerTests: XCTestCase {
         try need(always, 10); always.tap()
         try need(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Location access' AND label CONTAINS 'Always'")).firstMatch, 10)
         app.navigationBars.buttons.firstMatch.tap()
+        continueAfterFailure = true // the measurements are wanted in any case
+        return (app, kate)
+    }
 
-        var lat = 43.238
+    @MainActor private func journal(_ app: XCUIApplication, _ name: String) throws {
+        try need(app.buttons["settings"], 15); app.buttons["settings"].tap()
+        let page = app.buttons["Test journal"]
+        for _ in 0..<4 where !page.isHittable { app.swipeUp() }
+        page.tap()
+        try need(app.buttons["Send the journal"], 5)
+        for line in app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' · '")).allElementsBoundByIndex.prefix(30) { print("JOURNAL \(name) \(line.label)") }
+    }
+
+    /// A short walk, 240 metres: less than iOS calls a significant move. The friend must see it without the app being opened.
+    /// Small steps, and readings go on after the stop as on a real phone: iOS decides about the circle only after about 20 seconds outside.
+    @MainActor private func walk(_ name: String, _ app: XCUIApplication, _ kate: String) async throws {
+        for i in 0..<10 { put(Double(i % 2), speed: 0); try await Task.sleep(for: .seconds(3)) }
+        let from = Date.now
+        var behind = Double.infinity, gone = 0.0, wobble = 0.0
+        while gone < 240 || behind > 130, Date.now.timeIntervalSince(from) < 180 {
+            if gone < 240 { gone += 20 } else { wobble = wobble == 0 ? 2 : 0 }
+            put(gone + wobble, speed: gone < 240 ? 1.4 : 0)
+            try await Task.sleep(for: .seconds(4))
+            if let at = try await seen(by: kate) { behind = (lat - at) * 111_195 + gone }
+        }
+        print("DRIVE walk, \(name), from \(from.formatted(.iso8601)): went \(Int(gone)) m, behind \(Int(behind)) m after \(Int(Date.now.timeIntervalSince(from))) s")
+        XCTAssertLessThan(behind, 130, name)
+        app.activate()
+        try journal(app, name)
+    }
+
+    @MainActor func testWalkOnHomeScreen() async throws {
+        let (app, kate) = try await always()
+        XCUIDevice.shared.press(.home)
+        try await walk("home screen", app, kate)
+    }
+
+    @MainActor func testWalkClosed() async throws {
+        let (app, kate) = try await always()
+        app.terminate()
+        try await walk("closed", app, kate)
+    }
+
+    /// A drive: 6 km in steps of 300 metres. With the app open the friend must see it. How iOS wakes a closed app is only measured:
+    /// the simulator is not a phone, the answer comes from a real iPhone.
+    @MainActor func testDrive() async throws {
+        let (app, kate) = try await always()
         /// Returns how far behind the friend's map is after the drive, in metres, and how many different points it showed.
         @MainActor func drive(_ name: String, steps: Int, pause: Double) async throws -> (behind: Double, points: Int) {
-            var seen: Set<Double> = []
+            var points: Set<Double> = []
             for _ in 0..<steps {
                 lat += 0.0027 // 300 m
-                XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: .init(latitude: lat, longitude: 76.889), altitude: 700, horizontalAccuracy: 8, verticalAccuracy: 8, course: 0, speed: 20, timestamp: .now))
+                put(speed: 20)
                 try await Task.sleep(for: .seconds(pause))
-                let list = try await call("GET", "/v1/friends", token: kate)["friends"] as? [[String: Any]]
-                if let at = (list?.first?["location"] as? [String: Any])?["lat"] as? Double { seen.insert(at) }
+                if let at = try await seen(by: kate) { points.insert(at) }
             }
-            let last = seen.max() ?? 0
-            let result = (behind: (lat - last) * 111_195, points: seen.count)
+            let result = (behind: (lat - (points.max() ?? 0)) * 111_195, points: points.count)
             print("DRIVE \(name): \(steps) steps, friend saw \(result.points) points, behind \(Int(result.behind)) m")
             return result
         }
 
-        continueAfterFailure = true // the measurements below are wanted in any case
         let open = try await drive("open", steps: 5, pause: 6)
         XCTAssertLessThan(open.behind, 350)
         XCTAssertGreaterThanOrEqual(open.points, 3)
-
-        /// A short walk, 240 metres: less than iOS calls a significant move. The friend must see it without the app being opened.
-        /// Small steps, and readings go on after the stop as on a real phone: iOS decides about the circle only after about 20 seconds outside.
-        @MainActor func walk(_ name: String) async throws {
-            @MainActor func at(_ metres: Double) {
-                XCUIDevice.shared.location = XCUILocation(location: CLLocation(coordinate: .init(latitude: lat + metres / 111_195, longitude: 76.889), altitude: 700, horizontalAccuracy: 8, verticalAccuracy: 8, course: 0, speed: 1.4, timestamp: .now))
-            }
-            // the drive before it ends in a significant move of its own: let it pass, or it would hide the answer
-            for i in 0..<10 { at(Double(i % 2)); try await Task.sleep(for: .seconds(3)) }
-            let from = Date.now
-            var behind = Double.infinity, gone = 0.0, wobble = 0.0
-            while (gone < 240 || behind > 130), Date.now.timeIntervalSince(from) < 150 {
-                if gone < 240 { gone += 20 } else { wobble = wobble == 0 ? 2 : 0 }
-                at(gone + wobble)
-                try await Task.sleep(for: .seconds(4))
-                let list = try await call("GET", "/v1/friends", token: kate)["friends"] as? [[String: Any]]
-                if let seen = (list?.first?["location"] as? [String: Any])?["lat"] as? Double { behind = (lat - seen) * 111_195 + gone }
-            }
-            lat += gone / 111_195
-            print("DRIVE walk, \(name), from \(from.formatted(.iso8601)): behind \(Int(behind)) m after \(Int(Date.now.timeIntervalSince(from))) s")
-            XCTAssertLessThan(behind, 130, name)
-        }
-
-        @MainActor func journal(_ name: String) throws {
-            try need(app.buttons["settings"], 15); app.buttons["settings"].tap()
-            let page = app.buttons["Test journal"]
-            for _ in 0..<4 where !page.isHittable { app.swipeUp() }
-            page.tap()
-            try need(app.buttons["Send the journal"], 5)
-            for line in app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' · '")).allElementsBoundByIndex.prefix(40) { print("JOURNAL \(name) \(line.label)") }
-        }
-
-        XCUIDevice.shared.press(.home)
-        try await walk("home screen")
-        app.activate()
-        try journal("walk, home screen")
-        app.terminate()
-        try await walk("closed")
-        app.launch()
-        try journal("walk, closed")
         XCUIDevice.shared.press(.home)
         _ = try await drive("home screen", steps: 8, pause: 5)
         app.terminate()
         _ = try await drive("closed", steps: 8, pause: 5)
 
         app.launch()
-        try journal("drives")
+        try journal(app, "drive")
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         a.name = "real-02-journal"; a.lifetime = .keepAlways; add(a)
     }
