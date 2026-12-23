@@ -9,6 +9,7 @@ case $part in
  large) dev="Audit large"; xcrun simctl create "$dev" "iPhone 17 Pro Max";;
  release) conf=Release;;
 esac
+xcrun simctl list devices available | grep -q "$dev (" || xcrun simctl create "$dev" "$dev"
 dest="platform=iOS Simulator,name=$dev"
 xcrun simctl boot "$dev" & 
 brew install --quiet postgresql@17 & 
@@ -37,6 +38,11 @@ case $part in
      xcrun simctl launch "$dev" app.ryadom.ios -AppleLanguages "(ru)" -AppleLocale ru_KZ -noOffers >/dev/null &
      for i in $(seq -w 1 14); do xcrun simctl io "$dev" screenshot "pictures/splash/$run-$i.png" >/dev/null 2>&1; done; wait
    done; xcrun simctl io "$dev" screenshot pictures/splash/end.png; t testOffers;;
+ launch) fresh; app=$(find build/Build/Products -name Ryadom.app -maxdepth 2 | head -1); xcrun simctl install "$dev" "$app"; mkdir -p pictures/launch
+   xcrun simctl io "$dev" screenshot pictures/launch/home-icon.png
+   for look in light dark; do xcrun simctl ui "$dev" appearance $look; xcrun simctl terminate "$dev" app.ryadom.ios; sleep 2
+     # iOS keeps its launch screen while the app waits for a debugger
+     xcrun simctl launch --wait-for-debugger "$dev" app.ryadom.ios; sleep 3; xcrun simctl io "$dev" screenshot pictures/launch/launch-$look.png; done;;
  small) fresh; t testSizeSmall;; large) fresh; t testSizeLarge;; release) fresh; t testRelease;;
  *) for x in $(tr , ' ' <<<"$part"); do fresh; t test$x; done;;
 esac

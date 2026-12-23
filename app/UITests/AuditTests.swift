@@ -314,6 +314,22 @@ final class AuditTests: XCTestCase {
         tap(app.buttons["settings"]); reach(app, b(app, "Delete account")); shot("release-settings-bottom")
     }
 
+    /// The page of an invitation that came to me, and the folded list.
+    @MainActor private func incoming(_ p: String, dark: Bool) async throws {
+        lang = "ru"
+        _ = try await person("Саша", "apple", account)
+        let kate = try await person("Катя", photo: "olya")
+        try await place(kate, 760, -380, battery: 45)
+        let code = try await api("POST", "/v1/invites", ["share": true], token: kate)["code"] as! String
+        let app = start(dark: dark, intro: false); enter(app)
+        tap(b(app, "Enter a friend’s code")); app.textFields["code"].typeText(code)
+        XCTAssertTrue(b(app, "Accept").waitForExistence(timeout: 12)); shot("\(p)invite-incoming", after: 2)
+        tap(b(app, "Accept")); shot("\(p)invite-accepted-by-me", after: 1); tap(app.buttons["close"])
+        tap(b(app, "Collapse or expand the list")); shot("\(p)map-list-folded", after: 2)
+    }
+    @MainActor func testIncomingRu() async throws { try await incoming("ru-", dark: false) }
+    @MainActor func testIncomingDark() async throws { try await incoming("dark-", dark: true) }
+
     /// Other sizes of the screen: only the pages with the most content.
     @MainActor private func sizes(_ p: String) async throws {
         lang = "ru"
