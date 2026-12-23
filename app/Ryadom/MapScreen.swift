@@ -460,8 +460,8 @@ private struct FriendCard: View {
                     .font(.subheadline)
                     if friend.location?.approximate == true { Text(L("Sharing approximate location")).font(.subheadline) }
                 }
-                .foregroundStyle(Color.ink)
-                Spacer()
+                .foregroundStyle(Color.ink).layoutPriority(1)
+                Spacer(minLength: 0)
                 Button { app.selected = nil } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).background(Color.card, in: .circle) }
                     .buttonStyle(.press).accessibilityLabel(L("Close")).accessibilityIdentifier("close")
             }
