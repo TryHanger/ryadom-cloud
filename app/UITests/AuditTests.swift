@@ -54,6 +54,7 @@ final class AuditTests: XCTestCase {
     }
 
     // MARK: app
+    @MainActor private func pause(_ seconds: Double) { Thread.sleep(forTimeInterval: seconds) }
     private let account = UUID().uuidString
     @MainActor private func start(_ lang: String = "ru", region: String = "KZ", dark: Bool = false, offers: Bool = false, intro: Bool = true, me: String? = nil) -> XCUIApplication {
         self.lang = lang
@@ -66,7 +67,7 @@ final class AuditTests: XCTestCase {
         return app
     }
     @MainActor private func shot(_ name: String, after: Double = 1.3) {
-        Thread.sleep(forTimeInterval: after)
+        pause(after)
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         a.name = name; a.lifetime = .keepAlways; add(a)
         print("SHOT \(name)")
@@ -123,7 +124,7 @@ final class AuditTests: XCTestCase {
         let list = try await api("GET", "/v1/friends", token: kate)["friends"] as! [[String: Any]]
         _ = try await api("POST", "/v1/friends/\(list[0]["id"]!)/ask", token: kate)
         shot("\(p)banner-asked-location", after: 1.5)
-        Thread.sleep(forTimeInterval: 6)
+        pause(6)
         tap(app.buttons["invite"]); _ = app.staticTexts["my-code"].waitForExistence(timeout: 12)
         tap(b(app, "Share invitation")); shot("\(p)invite-share-sheet", after: 4)
     }
@@ -151,7 +152,7 @@ final class AuditTests: XCTestCase {
         let anna = language == "ru" ? "Аня" : "Anna", max = language == "ru" ? "Максим" : "Max", lisa = language == "ru" ? "Лиза" : "Lisa", olya = language == "ru" ? "Оля" : "Olivia"
         let app = start(language, region: region, dark: dark, intro: false)
         shot("\(p)auth-0-returning"); enter(app); shot("\(p)map-friends", after: 7)
-        tap(app.buttons["visibility"]); shot("\(p)map-hidden", after: 0.8); shot("\(p)map-hidden-no-toast", after: 3); tap(app.buttons["visibility"]); Thread.sleep(forTimeInterval: 3)
+        tap(app.buttons["visibility"]); shot("\(p)map-hidden", after: 0.8); shot("\(p)map-hidden-no-toast", after: 3); tap(app.buttons["visibility"]); pause(3)
         tap(friend(app, anna)); shot("\(p)friend-live", after: 3)
         tap(app.buttons["history"]); paywall(app, "\(p)paywall-history")
         tap(app.buttons["manage"]); shot("\(p)manage")
@@ -160,7 +161,7 @@ final class AuditTests: XCTestCase {
         tap(b(app, "Report")); shot("\(p)manage-report-alert"); tap(app.alerts.buttons[t("Report")]); shot("\(p)manage-report-sent", after: 0.7)
         back(app); tap(app.buttons["close"])
         tap(friend(app, max)); shot("\(p)friend-stale", after: 3); tap(app.buttons["close"])
-        reach(app, friend(app, lisa)); tap(friend(app, lisa)); shot("\(p)friend-no-location"); tap(b(app, "Ask to share")); shot("\(p)friend-asked", after: 0.7); Thread.sleep(forTimeInterval: 3)
+        reach(app, friend(app, lisa)); tap(friend(app, lisa)); shot("\(p)friend-no-location"); tap(b(app, "Ask to share")); shot("\(p)friend-asked", after: 0.7); pause(3)
         tap(b(app, "Ask to share")); shot("\(p)friend-asked-again", after: 0.7); tap(app.buttons["close"])
         reach(app, friend(app, olya)); tap(friend(app, olya)); shot("\(p)friend-approximate", after: 3); tap(app.buttons["close"])
         // limit of free invitations
@@ -188,7 +189,7 @@ final class AuditTests: XCTestCase {
         let look = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", t("Appearance"))).firstMatch
         reach(app, look); tap(look); shot("\(p)settings-appearance-menu"); app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.1)).tap()
         reach(app, b(app, "Delete account")); shot("\(p)settings-bottom")
-        tap(b(app, "Privacy Policy")); shot("\(p)settings-policy-stub", after: 0.6); Thread.sleep(forTimeInterval: 2)
+        tap(b(app, "Privacy Policy")); shot("\(p)settings-policy-stub", after: 0.6); pause(2)
         tap(b(app, "Support")); shot("\(p)settings-support-stub", after: 0.6)
         tap(b(app, "Blocked people")); shot("\(p)blocked-empty"); back(app)
         reach(app, b(app, "Delete account")); tap(b(app, "Sign out")); shot("\(p)settings-sign-out-alert"); tap(app.alerts.buttons[t("Cancel")])
@@ -216,7 +217,7 @@ final class AuditTests: XCTestCase {
         try await place(kate, 760, -380, battery: 45)
         _ = try await api("PATCH", "/v1/me", ["phone_search": true], token: kate)
         let app = start(dark: dark, intro: false)
-        enter(app); Thread.sleep(forTimeInterval: 3)
+        enter(app); pause(3)
         tap(friend(app, "Аня")); tap(app.buttons["history"]); shot("\(p)premium-path", after: 6)
         tap(app.buttons["history"]); tap(app.buttons["close"])
         tap(friend(app, "Максим")); tap(app.buttons["history"]); shot("\(p)premium-path-none", after: 0.9); tap(app.buttons["close"])
@@ -228,8 +229,8 @@ final class AuditTests: XCTestCase {
         tap(app.buttons["settings"]); shot("\(p)premium-settings"); tap(app.buttons["subscription"]); shot("\(p)premium-subscription"); back(app)
         reach(app, app.buttons["places"]); tap(app.buttons["places"]); shot("\(p)premium-places-soon", after: 0.6); top(app)
         // my own number: confirm, allow, who looked
-        tap(app.buttons["my-number"]); tap(app.textFields["my-phone"]); app.textFields["my-phone"].typeText(mine); tap(b(app, "Get code")); Thread.sleep(forTimeInterval: 2); shot("\(p)my-number-code")
-        let sms = app.textFields[t("Code")]; tap(sms); sms.typeText(try await smsCode(String(mine.suffix(6)))); tap(b(app, "Confirm")); Thread.sleep(forTimeInterval: 2); shot("\(p)my-number-off")
+        tap(app.buttons["my-number"]); tap(app.textFields["my-phone"]); app.textFields["my-phone"].typeText(mine); tap(b(app, "Get code")); pause(2); shot("\(p)my-number-code")
+        let sms = app.textFields[t("Code")]; tap(sms); sms.typeText(try await smsCode(String(mine.suffix(6)))); tap(b(app, "Confirm")); pause(2); shot("\(p)my-number-off")
         // a stranger with Premium asks while search is off
         let stranger = try await person("Игорь", photo: "timur")
         _ = try await api("POST", "/dev/premium", ["plan": "week"], token: stranger)
@@ -283,7 +284,7 @@ final class AuditTests: XCTestCase {
         lang = "ru"
         let me = try await person("Саша", "apple", first), anna = try await person("Аня", photo: "anya")
         try await befriend(me, anna); try await place(anna, 620, 900)
-        let app = start(intro: false, me: first); enter(app); Thread.sleep(forTimeInterval: 4)
+        let app = start(intro: false, me: first); enter(app); pause(4)
     }
     @MainActor func testErr2ServerDown() async throws {
         let app = start(intro: false)
@@ -294,7 +295,7 @@ final class AuditTests: XCTestCase {
     }
     @MainActor func testErr3SignInDown() async throws {
         let app = start(intro: false)
-        tap(b(app, "Sign in with Apple")); shot("ru-error-sign-in-offline", after: 0.8); Thread.sleep(forTimeInterval: 2)
+        tap(b(app, "Sign in with Apple")); shot("ru-error-sign-in-offline", after: 0.8); pause(2)
         tap(b(app, "Sign in with phone")); app.textFields["phone"].typeText("+77010000177"); tap(b(app, "Get code")); shot("ru-error-phone-offline", after: 1.5)
     }
     @MainActor func testErr4Denied() async throws {
