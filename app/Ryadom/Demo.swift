@@ -116,7 +116,7 @@ enum Demo {
             AsyncThrowingStream { c in
                 let left = 14 + Demo.started.timeIntervalSinceNow
                 if !offline || left > 0 { c.yield(.opened) }
-                if offline { Task { try? await Task.sleep(for: .seconds(max(0, left))); c.finish(throwing: URLError(.notConnectedToInternet)) } }
+                if offline { Task { try? await Task.sleep(for: .seconds(Swift.max(0, left))); c.finish(throwing: URLError(.notConnectedToInternet)) } }
             }
         }
     }
