@@ -10,7 +10,7 @@ concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   build:
     runs-on: macos-26
-    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(inputs.part == 'real' && '[\"MeetFriendAndMove\",\"Drive\",\"WalkOnHomeScreen\",\"WalkClosed\"]' || inputs.part == 'screens' && '[\"walks\",\"other-walks\"]' || '[\"MeetFriendAndMove\",\"Drive\",\"WalkOnHomeScreen\",\"WalkClosed\",\"walks\",\"other-walks\"]') }}" } } # at the same time, the build itself is short
+    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(inputs.part == 'real' && '[\"MeetFriendAndMove\",\"Drive\",\"WalkOnHomeScreen\",\"WalkClosed\"]' || inputs.part == 'screens' && '[\"walks-first\",\"walks-map\",\"walks-gestures\",\"other-walks\"]' || '[\"MeetFriendAndMove\",\"Drive\",\"WalkOnHomeScreen\",\"WalkClosed\",\"walks-first\",\"walks-map\",\"walks-gestures\",\"other-walks\"]') }}" } } # at the same time, the build itself is short
     timeout-minutes: 30
     defaults: { run: { working-directory: app } }
     steps:
@@ -42,9 +42,11 @@ jobs:
         if: contains(matrix.part, 'walks')
         run: |
           set -o pipefail
-          first="testRussianMapAndSettings testRussianFirstLaunch testCodeTypedQuickly testEnglishDark" # the rest, new ones too, goes to the other part
-          only=(); for t in $first; do [ ${{ matrix.part }} = walks ] && only+=("-only-testing:RyadomUITests/ScreensTests/$t") || only+=("-skip-testing:RyadomUITests/ScreensTests/$t"); done
-          [ ${{ matrix.part }} = walks ] || only+=("-only-testing:RyadomUITests/ScreensTests")
+          first="testRussianFirstLaunch testCodeTypedQuickly"; map="testRussianMapAndSettings testEnglishDark"; gestures="testGestures testPhoneSearch"
+          case ${{ matrix.part }} in walks-first) mine=$first;; walks-map) mine=$map;; walks-gestures) mine=$gestures;; *) mine=;; esac
+          only=(); for t in $mine; do only+=("-only-testing:RyadomUITests/ScreensTests/$t"); done
+          # the rest, new ones too, goes to the other part
+          [ -n "$mine" ] || { only=("-only-testing:RyadomUITests/ScreensTests"); for t in $first $map $gestures; do only+=("-skip-testing:RyadomUITests/ScreensTests/$t"); done; }
           xcodebuild test-without-building -project Ryadom.xcodeproj -scheme Ryadom -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build "${only[@]}" -resultBundlePath result.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case|Executed|FAILED|SUCCEEDED"
       - name: Pictures
         if: always()

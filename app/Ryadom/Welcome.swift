@@ -143,11 +143,12 @@ private struct Features: View {
             row("point.topleft.down.to.point.bottomright.curvepath", Color(hex: 0x6C4BE0), L("Path for 24 hours"), L("See how your friend got there."))
             Button(L("Next"), action: next).buttonStyle(.main).padding(.top, 24)
         }
+        .toolbarColorScheme(.dark, for: .navigationBar) // white clock on blue
     }
 
     private func row(_ icon: String, _ color: Color, _ title: String, _ text: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).font(.body.weight(.semibold)).foregroundStyle(.white).frame(width: 44, height: 44).background(color, in: .circle)
+            Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white).frame(width: 44, height: 44).background(color, in: .circle)
             VStack(alignment: .leading, spacing: 1) { Text(title).font(.headline); Text(text).foregroundStyle(Color.quiet) }
         }
         .padding(.top, 12).accessibilityElement(children: .combine)

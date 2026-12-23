@@ -164,7 +164,7 @@ final class ScreensTests: XCTestCase {
     /// Large text from the iPhone accessibility settings: nothing may be cut off.
     @MainActor func testRussianLargeText() {
         let app = launch("ru", big: true)
-        shot("xl-01-people"); tap(app.buttons["Дальше"]); shot("xl-01b-features"); tap(app.buttons["Дальше"]); shot("xl-02-privacy"); tap(app.buttons["Дальше"])
+        shot("xl-01-people"); tap(app.buttons["Дальше"]); shot("xl-01a-route"); tap(app.buttons["Дальше"]); shot("xl-01b-features"); tap(app.buttons["Дальше"]); shot("xl-02-privacy"); tap(app.buttons["Дальше"])
         tap(app.buttons["У меня нет кода"]); shot("xl-03-signin"); tap(app.buttons["Войти с Apple"]); tap(app.buttons["Продолжить"])
         shot("xl-04-map")
         tap(app.buttons.matching(identifier: "friend").element(boundBy: 0)); shot("xl-05-friend"); tap(app.buttons["close"])
