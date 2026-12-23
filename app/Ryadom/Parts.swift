@@ -196,6 +196,142 @@ struct PopScene: View {
     }
 }
 
+/// The drawn city of the first pages: straight streets, slightly turned.
+private enum City {
+    static let tilt = CGAffineTransform(translationX: 196, y: 300).rotated(by: -.pi / 20).translatedBy(x: -196, y: -300)
+    static func line(_ points: [(CGFloat, CGFloat)]) -> Path { Path { $0.addLines(points.map { CGPoint(x: $0.0, y: $0.1) }) }.applying(tilt) }
+    static func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y).applying(tilt) }
+    /// Slow start and slow end.
+    static func ease(_ x: Double) -> Double { let x = min(1, max(0, x)); return x * x * (3 - 2 * x) }
+}
+
+private extension GraphicsContext {
+    /// The drawing fills the screen. On a short one it moves up, so the card (`covered` high) does not hide what is above `low`; never so far that the upper friends leave the screen.
+    mutating func fit(_ size: CGSize, covered: CGFloat, low: CGFloat) {
+        let k = max(size.width / 393, size.height / 800)
+        translateBy(x: (size.width - 393 * k) / 2, y: max(-70, min(0, size.height - covered - low * k)))
+        scaleBy(x: k, y: k)
+    }
+    func dot(_ at: CGPoint, _ r: CGFloat, _ color: Color) { fill(Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2)), with: .color(color)) }
+    func face(_ name: String, _ at: CGPoint, _ r: CGFloat, _ color: Color) {
+        dot(at, r, color); dot(at, r - 4, .white)
+        let box = CGRect(x: at.x - r + 7, y: at.y - r + 7, width: r * 2 - 14, height: r * 2 - 14)
+        var round = self
+        round.clip(to: Path(ellipseIn: box))
+        round.draw(Image("portrait-" + name), in: box)
+    }
+    /// The passed part of a way; returns where it ends now.
+    func trail(_ way: Path, from: CGPoint, _ done: Double, _ color: Color, inside: Color) -> CGPoint {
+        let passed = way.trimmedPath(from: 0, to: done)
+        stroke(way, with: .color(color.opacity(0.2)), style: .init(lineWidth: 20, lineCap: .round, lineJoin: .round))
+        stroke(passed, with: .color(color), style: .init(lineWidth: 8, lineCap: .round, lineJoin: .round))
+        dot(from, 11.5, color); dot(from, 6.5, inside)
+        return done > 0 ? passed.currentPoint ?? from : from
+    }
+}
+
+/// Three friends on one bright city, each shows one line of the list under it.
+struct SecretsScene: View {
+    var covered: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var start = Date.now
+    private static let way = City.line([(82, 408), (82, 302), (226, 302), (226, 318)])
+
+    var body: some View {
+        TimelineView(.animation(paused: calm)) { t in
+            Canvas { g, size in
+                let time = calm ? 60 : max(0, t.date.timeIntervalSince(start))
+                g.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.mine))
+                g.fit(size, covered: covered, low: 440)
+                city(g)
+                people(g, time)
+            }
+        }
+        .onAppear { start = .now }
+        .accessibilityHidden(true)
+    }
+
+    private func city(_ g: GraphicsContext) {
+        let road = Color(hex: 0x4A5CF0)
+        for y in [-112, 26, 164, 302, 440, 578, 716] as [CGFloat] { g.stroke(City.line([(-120, y), (520, y)]), with: .color(road), lineWidth: 14) }
+        for x in [-62, 82, 226, 360, 494] as [CGFloat] { g.stroke(City.line([(x, -160), (x, 1000)]), with: .color(road), lineWidth: 14) }
+        let river = Path { $0.move(to: .init(x: -80, y: 70)); $0.addCurve(to: .init(x: 300, y: 100), control1: .init(x: 60, y: 130), control2: .init(x: 180, y: 40)); $0.addCurve(to: .init(x: 500, y: 90), control1: .init(x: 420, y: 160), control2: .init(x: 430, y: 60)) }
+        g.stroke(river.applying(City.tilt), with: .color(Color(hex: 0x1F30BD)), lineWidth: 38)
+    }
+
+    private func people(_ g: GraphicsContext, _ time: Double) {
+        // the path of a day
+        let end = g.trail(Self.way, from: City.at(82, 408), City.ease((time - 0.4) / 4.5), Color(hex: 0xFFE14A), inside: .mine)
+        g.face("timur", end, 38, Color(hex: 0x6C4BE0))
+        // on the way right now
+        let live = City.at(calm ? 140 : 140 - 52 * cos(.pi * time / 5), 164)
+        if !calm {
+            for late in [0, 0.5] {
+                let wave = (time / 2.6 + late).truncatingRemainder(dividingBy: 1)
+                g.dot(live, 38 * (1 + wave), Color(hex: 0xA9B4FF).opacity(0.5 * (1 - wave)))
+            }
+        }
+        g.face("max", live, 38, Color(hex: 0x0B7F75))
+        // almost empty phone
+        let low = City.at(332, 226), red = Color(hex: 0xC0202F)
+        g.face("olya", low, 38, Color(hex: 0xBF5600))
+        let size = City.ease((time - 1.2) / 0.35)
+        guard size > 0 else { return }
+        var tag = g
+        tag.translateBy(x: low.x, y: low.y + 44)
+        tag.scaleBy(x: size, y: size)
+        tag.fill(Path(roundedRect: CGRect(x: -39, y: -16, width: 78, height: 32), cornerRadius: 16), with: .color(.white))
+        tag.stroke(Path(roundedRect: CGRect(x: -28, y: -6, width: 20, height: 12), cornerRadius: 3.5), with: .color(red), lineWidth: 2)
+        tag.fill(Path(roundedRect: CGRect(x: -25.5, y: -3.5, width: 4, height: 7), cornerRadius: 1), with: .color(red))
+        tag.fill(Path(roundedRect: CGRect(x: -6, y: -3, width: 2, height: 6), cornerRadius: 1), with: .color(red))
+        tag.draw(Text(verbatim: "12%").font(.system(size: 14, weight: .bold)).foregroundStyle(red), at: .init(x: 17, y: 0))
+    }
+}
+
+/// A friend's path draws itself over a drawn city. Only a line: the app shows no times or stops.
+struct RouteScene: View {
+    var covered: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var start = Date.now
+    @State private var still = false
+
+    private static let route = City.line([(82, 470), (82, 440), (226, 440), (226, 302), (82, 302), (82, 164), (330, 164)])
+
+    var body: some View {
+        TimelineView(.animation(paused: still || calm)) { t in
+            Canvas { g, size in
+                g.fit(size, covered: covered, low: 500)
+                city(g)
+                let color = Color(hex: 0xD92E68), done = still || calm ? 1 : City.ease((t.date.timeIntervalSince(start) - 0.4) / 4.5)
+                let end = g.trail(Self.route, from: City.at(82, 470), done, color, inside: .white)
+                g.face("anya", end, 39, color)
+            }
+        }
+        .task {
+            start = .now
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { still = true }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func city(_ g: GraphicsContext) {
+        g.fill(Path(CGRect(x: -400, y: -400, width: 1200, height: 1800)), with: .color(.land))
+        for (i, (x, w)) in ([(-60, 130), (94, 120), (238, 110), (372, 110)] as [(CGFloat, CGFloat)]).enumerated() {
+            for (j, y) in ([-98, 40, 178, 316, 454] as [CGFloat]).enumerated() {
+                let green = (i == 1 && j == 2) || (i == 2 && j == 3)
+                g.fill(Path(CGRect(x: x, y: y, width: w, height: 110)).applying(City.tilt), with: .color(green ? .park : .block))
+            }
+        }
+        for y in [26, 164, 440] as [CGFloat] { g.stroke(City.line([(-80, y), (500, y)]), with: .color(.road), lineWidth: 16) }
+        for x in [82, 360] as [CGFloat] { g.stroke(City.line([(x, -120), (x, 620)]), with: .color(.road), lineWidth: 16) }
+        g.stroke(City.line([(-80, 302), (500, 302)]), with: .color(.mainRoad), lineWidth: 20)
+        g.stroke(City.line([(226, -120), (226, 620)]), with: .color(.mainRoad), lineWidth: 20)
+        let river = Path { $0.move(to: .init(x: -80, y: 600)); $0.addCurve(to: .init(x: 500, y: 580), control1: .init(x: 60, y: 560), control2: .init(x: 200, y: 640)) }
+        g.stroke(river.applying(City.tilt), with: .color(.water), lineWidth: 60)
+    }
+}
+
 struct CodeField: View {
     @Environment(Session.self) private var session
     @Binding var text: String

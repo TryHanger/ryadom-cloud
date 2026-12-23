@@ -31,7 +31,7 @@ final class RealServerTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-noOffers"]
         app.launch()
-        for title in ["Unlock every secret", "You decide who sees you", "Were you invited?"] { app.buttons["Next"].tap(); try need(app.staticTexts[title], 5) }
+        for title in ["Your friend’s whole day in one line", "Unlock every secret", "You decide who sees you", "Were you invited?"] { app.buttons["Next"].tap(); try need(app.staticTexts[title], 5) }
         app.textFields["code"].tap(); app.textFields["code"].typeText(code)
         XCTAssertEqual(app.textFields["code"].value as? String, code)
         app.buttons["Use code"].tap()

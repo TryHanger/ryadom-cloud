@@ -1361,22 +1361,6 @@
         }
       }
     },
-    "Invite by code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invite by code"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Приглашение по коду"
-          }
-        }
-      }
-    },
     "Invite code": {
       "localizations": {
         "en": {
@@ -1805,22 +1789,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "На карте"
-          }
-        }
-      }
-    },
-    "One code, and you’re on each other’s map.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "One code, and you’re on each other’s map."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Один код, и вы на карте друг у друга."
           }
         }
       }
@@ -2321,34 +2289,34 @@
         }
       }
     },
-    "See friends move while the app is open.": {
+    "See friends move.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See friends move while the app is open."
+            "value": "See friends move."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Видно, как друзья движутся, пока приложение открыто."
+            "value": "Видно, как друзья движутся."
           }
         }
       }
     },
-    "See how your friend got there. With Premium.": {
+    "See how your friend got there.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See how your friend got there. With Premium."
+            "value": "See how your friend got there."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каким путём друг добрался. С подпиской Premium."
+            "value": "Каким путём друг добрался."
           }
         }
       }
@@ -3437,6 +3405,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Друг увидит вас только после того, как примет приглашение. Видеть ли его, решает он сам."
+          }
+        }
+      }
+    },
+    "Your friend’s whole day in one line": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your friend’s whole day in one line"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Весь день друга одной линией"
           }
         }
       }

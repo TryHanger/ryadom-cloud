@@ -43,9 +43,9 @@ final class ScreensTests: XCTestCase {
     @MainActor func testGestures() {
         let app = launch("en")
         tap(app.buttons["Next"])
-        XCTAssertTrue(app.staticTexts["Unlock every secret"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Your friend’s whole day in one line"].waitForExistence(timeout: 5))
         swipeBack(app)
-        XCTAssertTrue(app.staticTexts["Find out where your people are"].waitForExistence(timeout: 5)); gone(app.staticTexts["Unlock every secret"])
+        XCTAssertTrue(app.staticTexts["Find out where your people are"].waitForExistence(timeout: 5)); gone(app.staticTexts["Your friend’s whole day in one line"])
         toMap(app, "Next", "I don’t have a code", "Sign in with Apple", "Continue")
 
         // two pages deep and back to the map
@@ -87,7 +87,8 @@ final class ScreensTests: XCTestCase {
     @MainActor func testRussianFirstLaunch() {
         let app = launch("ru")
         shot("ru-01-people"); tap(app.buttons["Дальше"])
-        shot("ru-01b-features"); tap(app.buttons["Дальше"])
+        sleep(6); shot("ru-01a-route"); tap(app.buttons["Дальше"])
+        sleep(6); shot("ru-01b-features"); tap(app.buttons["Дальше"])
         shot("ru-02-privacy"); tap(app.buttons["Дальше"])
         tap(app.textFields["code"]); app.textFields["code"].typeText("7k2m9qxd")
         XCTAssertEqual(app.textFields["code"].value as? String, "7K2M9QXD")
@@ -105,11 +106,12 @@ final class ScreensTests: XCTestCase {
         shot("ru-09-new-friend")
     }
 
+    private let L0 = ["Next": "Your friend’s whole day in one line", "Дальше": "Весь день друга одной линией"]
     private let L1 = ["Next": "Unlock every secret", "Дальше": "Откройте все тайны"]
     private let L2 = ["Next": "You decide who sees you", "Дальше": "Вы решаете, кто вас видит"]
 
     @MainActor private func toMap(_ app: XCUIApplication, _ next: String, _ none: String, _ apple: String, _ go: String) {
-        for title in [L1[next]!, L2[next]!] { tap(app.buttons[next]); XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5)) }
+        for title in [L0[next]!, L1[next]!, L2[next]!] { tap(app.buttons[next]); XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5)) }
         tap(app.buttons[next]); tap(app.buttons[none]); tap(app.buttons[apple]); tap(app.buttons[go])
         XCTAssertTrue(app.buttons["visibility"].waitForExistence(timeout: 8))
     }
@@ -186,7 +188,7 @@ final class ScreensTests: XCTestCase {
     /// Every quickly typed letter must stay, with and without the dash.
     @MainActor func testCodeTypedQuickly() {
         let app = launch("en")
-        for title in ["Unlock every secret", "You decide who sees you", "Were you invited?"] { tap(app.buttons["Next"]); XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5)) }
+        for title in ["Your friend’s whole day in one line", "Unlock every secret", "You decide who sees you", "Were you invited?"] { tap(app.buttons["Next"]); XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5)) }
         let field = app.textFields["code"]
         tap(field)
         for typed in ["8TKQ-G2CU", "7k2m9qxd", "ABCD-EFGH", "wxyz2345", "8TKQ-G2CU", "7K2M9QXD"] {

@@ -5,7 +5,7 @@ import SwiftUI
 struct Welcome: View {
     @Environment(Session.self) private var session
     @AppStorage("seenIntro") private var seenIntro = false
-    enum Step: Hashable { case features, privacy, code, signIn, phone, sms }
+    enum Step: Hashable { case route, features, privacy, code, signIn, phone, sms }
     @State private var path: [Step] = []
     @State private var phone = ""
     /// Fixed for the whole visit, so the first page does not change under the open ones.
@@ -14,12 +14,13 @@ struct Welcome: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if returning { SignIn { path.append(.phone) } } else { People { path.append(.features) } }
+                if returning { SignIn { path.append(.phone) } } else { People { path.append(.route) } }
             }
             .toolbar(.hidden, for: .navigationBar).look()
             .navigationDestination(for: Step.self) { step in
                 Group {
                     switch step {
+                    case .route: Route { path.append(.features) }
                     case .features: Features { path.append(.privacy) }
                     case .privacy: Privacy { path.append(.code) }
                     case .code: FriendCode { seenIntro = true; session.track("intro_done"); path.append(.signIn) }
@@ -31,6 +32,7 @@ struct Welcome: View {
                 .navigationBarTitleDisplayMode(.inline).look()
             }
         }
+        .tint(path.last == .features ? .white : .accent) // the back arrow on the blue page
     }
 }
 
@@ -43,7 +45,7 @@ private struct Dots: View {
     var n: Int
     var body: some View {
         HStack(spacing: 7) {
-            ForEach(1..<5) { i in Capsule().fill(i == n ? Color.accent : .hairline).frame(width: i == n ? 24 : 7, height: 7) }
+            ForEach(1..<6) { i in Capsule().fill(i == n ? Color.accent : .hairline).frame(width: i == n ? 24 : 7, height: 7) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
     }
@@ -91,29 +93,64 @@ private struct People: View {
     }
 }
 
-/// Only what already works.
+/// Drawn city on the whole screen, words and the button on a card. The card scrolls when the text is large.
+private struct CityPage<Picture: View, Content: View>: View {
+    @ViewBuilder var picture: (CGFloat) -> Picture
+    @ViewBuilder var content: Content
+    @State private var card: CGFloat = 230
+
+    var body: some View {
+        GeometryReader { g in
+            ViewThatFits(in: .vertical) {
+                words.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { card = $0 }
+                ScrollView { words }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, g.safeAreaInsets.bottom > 0 ? 0 : 8)
+            .background { picture(card + g.safeAreaInsets.bottom).ignoresSafeArea() }
+        }
+        .toolbarBackground(.hidden, for: .navigationBar)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(22).panel(.card).padding(.horizontal, 8)
+    }
+}
+
+/// The path of a friend (FR-HIST-001).
+private struct Route: View {
+    var next: () -> Void
+    var body: some View {
+        CityPage { RouteScene(covered: $0) } content: {
+            Dots(n: 2).padding(.bottom, 16)
+            Text(L("Your friend’s whole day in one line")).title()
+            Button(L("Next"), action: next).buttonStyle(.main).padding(.top, 24)
+        }
+    }
+}
+
+/// Only what already works. Icons have the colours of the friends on the picture.
 private struct Features: View {
     var next: () -> Void
     var body: some View {
-        Form2 {
-            Dots(n: 2).padding(.vertical, 8)
+        CityPage { SecretsScene(covered: $0) } content: {
+            Dots(n: 3).padding(.bottom, 16)
             Text(L("Unlock every secret")).title().padding(.bottom, 6)
-            row("mappin.and.ellipse", .mine, L("Live map"), L("See friends move while the app is open."))
-            row("battery.50percent", Color(hex: 0x0B7F75), L("Battery level"), L("Know why someone went quiet."))
-            row("point.topleft.down.to.point.bottomright.curvepath", Color(hex: 0x6C4BE0), L("Path for 24 hours"), L("See how your friend got there. With Premium."))
-            row("person.badge.plus", Color(hex: 0xD92E68), L("Invite by code"), L("One code, and you’re on each other’s map."))
-        } buttons: {
-            Button(L("Next"), action: next).buttonStyle(.main)
+            row("mappin.and.ellipse", Color(hex: 0x0B7F75), L("Live map"), L("See friends move."))
+            row("battery.25percent", Color(hex: 0xBF5600), L("Battery level"), L("Know why someone went quiet."))
+            row("point.topleft.down.to.point.bottomright.curvepath", Color(hex: 0x6C4BE0), L("Path for 24 hours"), L("See how your friend got there."))
+            Button(L("Next"), action: next).buttonStyle(.main).padding(.top, 24)
         }
     }
 
     private func row(_ icon: String, _ color: Color, _ title: String, _ text: String) -> some View {
-        HStack(spacing: 16) {
-            Image(systemName: icon).font(.title2).foregroundStyle(.white).frame(width: 56, height: 56).background(color, in: .rect(cornerRadius: 20))
-            VStack(alignment: .leading, spacing: 2) { Text(title).font(.headline); Text(text).foregroundStyle(Color.quiet) }
-                .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 14) {
+            Image(systemName: icon).font(.body.weight(.semibold)).foregroundStyle(.white).frame(width: 44, height: 44).background(color, in: .circle)
+            VStack(alignment: .leading, spacing: 1) { Text(title).font(.headline); Text(text).foregroundStyle(Color.quiet) }
         }
-        .padding(14).background(Color.card, in: .rect(cornerRadius: 28)).accessibilityElement(children: .combine)
+        .padding(.top, 12).accessibilityElement(children: .combine)
     }
 }
 
@@ -132,7 +169,7 @@ private struct Privacy: View {
             }
             .tint(.live).padding(22).background(Color.pop, in: .rect(cornerRadius: 36)).foregroundStyle(Color.onPop)
             .animation(.snappy, value: visible).padding(.horizontal, -8)
-            Dots(n: 3).padding(.vertical, 8)
+            Dots(n: 4).padding(.vertical, 8)
             Text(L("You decide who sees you")).title()
             rule("person.2", L("Only with consent"), L("Only people you allow can see you."))
             rule("location.slash", L("One tap to turn off"), L("Your location disappears for everyone at once."))
@@ -162,7 +199,7 @@ private struct FriendCode: View {
 
     var body: some View {
         Form2 {
-            Dots(n: 4).padding(.vertical, 8)
+            Dots(n: 5).padding(.vertical, 8)
             Text(L("Were you invited?")).title()
             Text(L("Enter your friend’s code. No code? You can invite people later.")).foregroundStyle(Color.quiet).padding(.bottom, 8)
             CodeField(text: $text, error: $error)

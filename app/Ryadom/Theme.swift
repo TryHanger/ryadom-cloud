@@ -8,6 +8,9 @@ extension Color {
     static let accent = pair(0x2B3FE0, 0x9AA6FF), onAccent = pair(0xFFFFFF, 0x120E2B), live = pair(0x0E7A55, 0x5FD3A2), danger = pair(0xC0202F, 0xFF8D94)
     static let pop = pair(0xFFE14A, 0x33289A), popRoad = pair(0xFFEE94, 0x4338B0), popRiver = pair(0xF6CF1F, 0x281F7C)
     static let onPop = pair(0x1A1440, 0xF3F0FF), popThread = pair(0x2B3FE0, 0xFFE14A)
+    /// The drawn city on the page about the path.
+    static let land = pair(0xF2EFFD, 0x17122F), block = pair(0xE2DCF7, 0x221B47), road = pair(0xFFFFFF, 0x3A3170), mainRoad = pair(0xFFE680, 0x6B5E2E)
+    static let water = pair(0x86C8FF, 0x1C4B80), park = pair(0x9FE0AC, 0x1F5144)
     /// My own colour, the same in both themes.
     static let mine = Color(hex: 0x2B3FE0)
 
