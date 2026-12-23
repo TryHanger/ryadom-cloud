@@ -16,6 +16,7 @@ brew install --quiet postgresql@17 &
 xcodebuild build-for-testing -project Ryadom.xcodeproj -scheme Ryadom -configuration $conf -destination "$dest" -derivedDataPath build CODE_SIGN_IDENTITY=- > build.log 2>&1 || { grep -E "error:" build.log; exit 1; }
 wait
 grep -E "warning:|BUILD" build.log | sort -u | head -30; xcodebuild -version; sw_vers
+for i in 1 2 3; do [ -x "$(brew --prefix)/opt/postgresql@17/bin/initdb" ] && break; echo "postgres again"; sleep 5; brew install --quiet postgresql@17; done
 export PATH="$(brew --prefix postgresql@17)/bin:$PATH" LC_ALL=C
 initdb -D /tmp/pg -U ryadom >/dev/null && pg_ctl -D /tmp/pg -o "-p 55432" -l /tmp/pg.log -w start >/dev/null && createdb -h 127.0.0.1 -p 55432 -U ryadom ryadom
 (cd ../server && go build -o /tmp/server .)

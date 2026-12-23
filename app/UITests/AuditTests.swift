@@ -223,6 +223,8 @@ final class AuditTests: XCTestCase {
         tap(friend(app, "Максим")); tap(app.buttons["history"]); shot("\(p)premium-path-none", after: 0.9); tap(app.buttons["close"])
         tap(app.buttons["invite"]); _ = app.staticTexts["my-code"].waitForExistence(timeout: 12); shot("\(p)premium-invite"); back(app)
         tap(app.buttons["phone-search"]); app.textFields["search-number"].typeText(open); tap(app.buttons["search"])
+        // a slow simulator can lose a tap while the keyboard is moving
+        if !app.staticTexts["found-name"].waitForExistence(timeout: 6), app.buttons["search"].exists { print("RETRY search tap"); tap(app.buttons["search"]) }
         XCTAssertTrue(app.staticTexts["found-name"].waitForExistence(timeout: 12)); shot("\(p)search-found", after: 6); back(app)
         tap(app.buttons["clear-number"]); tap(app.textFields["search-number"]); app.textFields["search-number"].typeText("+77010000999"); tap(app.buttons["search"]); shot("\(p)search-requested", after: 2.5)
         tap(b(app, "Back to map"))
@@ -246,8 +248,8 @@ final class AuditTests: XCTestCase {
         tap(b(app, "Block")); shot("\(p)my-number-block-alert"); tap(app.alerts.buttons[t("Block")]); back(app)
         reach(app, b(app, "Blocked people")); tap(b(app, "Blocked people")); shot("\(p)blocked-one", after: 2.5)
     }
-    @MainActor func testPremiumRu() async throws { try await premium("ru-", dark: false, mine: "+77010000201", open: "+77011112233") }
-    @MainActor func testPremiumDark() async throws { try await premium("dark-", dark: true, mine: "+77010000202", open: "+77011112244") }
+    @MainActor func testPremiumRu() async throws { try await premium("ru-", dark: false, mine: "+77010000201", open: "+77010000301") }
+    @MainActor func testPremiumDark() async throws { try await premium("dark-", dark: true, mine: "+77010000202", open: "+77010000302") }
 
     // MARK: 4. the purchase screen that opens by itself
     @MainActor func testOffers() async throws {
