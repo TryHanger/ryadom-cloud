@@ -25,7 +25,7 @@ services:
       DEV_APP_DIR: /prototype
       APPLE_CLIENT_IDS: ${APPLE_CLIENT_IDS:-}
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
-      ROADS_URL: ${ROADS_URL:-}
+      ROADS_URL: ${COMPOSE_PROFILES:+http://roads:8002} # only together with the service below
     networks: [default, roads]
     volumes: ["./settings.json:/settings.json:ro", "../prototype:/prototype:ro"]
     # only this computer; change to "8080:8080" to test from a phone in the same Wi-Fi

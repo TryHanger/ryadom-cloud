@@ -2705,6 +2705,22 @@
         }
       }
     },
+    "Roads © OpenStreetMap": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roads © OpenStreetMap"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дороги © OpenStreetMap"
+          }
+        }
+      }
+    },
     "Ryadom": {
       "localizations": {
         "en": {

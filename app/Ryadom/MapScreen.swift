@@ -527,10 +527,23 @@ private struct FriendCard: View {
                     .accessibilityHidden(distance.isEmpty).accessibilityElement(children: .ignore).accessibilityLabel(distance)
             }
             if friend.location != nil, session.shop?.has("history") == true { history(shown) }
-            if let day = app.trail?.day { DayList(friend: friend, day: day, limit: limit) } else { controls }
+            if let day = app.trail?.day {
+                VStack(alignment: .leading, spacing: 4) {
+                    if day.day.contains(where: { $0.road != nil }) { roadsCredit }
+                    DayList(friend: friend, day: day, limit: limit)
+                }
+            } else { controls }
         }
         .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 8)
         .panel(tint)
+    }
+
+    /// The licence of the street data asks for it next to the line.
+    @ViewBuilder private var roadsCredit: some View {
+        if let url = URL(string: "https://www.openstreetmap.org/copyright") {
+            Link(destination: url) { Text(L("Roads © OpenStreetMap")).font(.caption2).foregroundStyle(Color.quiet).contentShape(.rect) }
+                .padding(.horizontal, 10).accessibilityIdentifier("roads-credit")
+        }
     }
 
     private var controls: some View {

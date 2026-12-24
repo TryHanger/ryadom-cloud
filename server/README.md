@@ -30,7 +30,7 @@ http://127.0.0.1:8080/admin/ : цены, таймер, тексты, прави�
     docker run --rm -v ryadom-roads:/custom_files -v <папка>:/in:ro --user root --entrypoint cp ghcr.io/valhalla/valhalla-scripted:3.9.3 /in/kazakhstan.osm.pbf /custom_files/
     docker run --rm -e serve_tiles=False -v ryadom-roads:/custom_files ghcr.io/valhalla/valhalla-scripted:3.9.3
 
-Включить: в `.env` строки `COMPOSE_PROFILES=roads` и `ROADS_URL=http://roads:8002`, затем обычный запуск. Выключить: убрать обе. Пороги доверия к дороге в начале `roads.go`.
+Включить: в `.env` строка `COMPOSE_PROFILES=roads`, затем обычный запуск. Выключить: убрать её. Пороги доверия к дороге в начале `roads.go`.
 
 Прогоны: `TestWalks` ведёт выдуманного человека по известным маршрутам и измеряет линию, страница `walks/index.html` показывает его на карте. Как запустить, написано в `walks_test.go`.
 
