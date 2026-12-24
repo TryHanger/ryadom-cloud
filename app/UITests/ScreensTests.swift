@@ -131,8 +131,9 @@ final class ScreensTests: XCTestCase {
         for _ in 0..<3 { tap(app.buttons["Next"]) }
         tap(app.buttons["contacts"])
         let person = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Anna Haro'")).firstMatch // comes with every simulator, has one number
-        tap(person); XCTAssertTrue(app.buttons["find"].waitForExistence(timeout: 8))
-        XCTAssertEqual(app.textFields["find-number"].value as? String, "555 522 8243"); shot("en-08-from-contacts-map")
+        tap(person)
+        let filled = app.textFields.matching(NSPredicate(format: "identifier == 'find-number' AND value == '555 522 8243'")).firstMatch
+        XCTAssertTrue(filled.waitForExistence(timeout: 10), "the number is in the field when the list has closed"); shot("en-08-from-contacts-map")
         tap(app.buttons["find"]); XCTAssertTrue(app.buttons["buy"].waitForExistence(timeout: 5)); tap(app.buttons["close-offer"])
         tap(app.buttons["Sign in with Apple"]); tap(app.buttons["Continue"])
         XCTAssertTrue(app.buttons["visibility"].waitForExistence(timeout: 8)); XCTAssertFalse(app.textFields["search-number"].exists)
