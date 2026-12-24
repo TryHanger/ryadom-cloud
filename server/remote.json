@@ -2,11 +2,11 @@
   "limits": { "free_invites": 5, "premium_invites": 100, "max_friends": 100 },
   "plans": ["week", "year", "life"],
   "default_plan": "year",
-  "offer_hours": 0,
+  "offer_hours": 48,
   "regions": { "KZ": "KZT" },
   "default_currency": "USD",
   "prices": {
-    "KZT": { "week_first": 49900, "week": 249000, "year": 1999000, "life": 3499000, "life_regular": 3499000 },
+    "KZT": { "week_first": 49900, "week": 249000, "year": 1999000, "life": 3499000, "life_regular": 4499000 },
     "USD": { "week_first": 99, "week": 499, "year": 3999, "life": 6999, "life_regular": 6999 }
   },
   "rules": { "pause_hours": 48, "refusals": 3, "long_pause_days": 7, "days": [1, 3, 7, 14, 28] },

@@ -36,6 +36,17 @@ func TestPaywallPricesFollowRegionAndTimer(t *testing.T) {
 	c := first(t)
 	r.s.remote.Store(c)
 	a := r.user("A")
+	kzt := a.ok("GET", "/v1/paywall?region=KZ", nil)
+	if l := planOf(kzt, "life"); l["price"] != 3499000.0 || l["instead"] != 4499000.0 || l["save_percent"] != 22.0 || kzt["offer_ends_at"] == nil {
+		t.Fatalf("the special price has an end and a price after it: %v", l)
+	}
+	if l := planOf(a.ok("GET", "/v1/paywall?region=US", nil), "life"); l["price"] != 6999.0 || l["instead"] != nil || l["limited"] != false {
+		t.Fatalf("dollars have no other price, so no offer: %v", l)
+	}
+	q := c.Prices["KZT"]
+	q.LifeRegular = q.Life
+	c.Prices["KZT"], c.OfferHours = q, 0
+	r.s.remote.Store(c)
 	if l := planOf(a.ok("GET", "/v1/paywall?region=KZ", nil), "life"); l["price"] != 3499000.0 || l["instead"] != nil || l["limited"] != false {
 		t.Fatalf("no timer, no crossed-out price: %v", l)
 	}
