@@ -84,13 +84,12 @@ final class ScreensTests: XCTestCase {
         XCTAssertTrue(app.buttons["Accept"].waitForExistence(timeout: 5))
     }
 
-    /// First launch with a friend's code, up to the new friend on the map. No prices on this way.
+    /// First launch without paying, by phone; then a friend's code typed on the map, up to the new friend.
     @MainActor func testRussianFirstLaunch() {
         let app = launch("ru")
-        shot("ru-01-found"); tap(app.buttons["У меня есть код приглашения"])
-        shot("ru-02-code"); tap(app.textFields["code"]); app.textFields["code"].typeText("7k2m9qxd") // the last letter opens it
-        XCTAssertTrue(app.staticTexts["Катя зовёт вас на карту"].waitForExistence(timeout: 8))
-        shot("ru-03-invited"); tap(app.buttons["Продолжить"])
+        shot("ru-01-found"); XCTAssertFalse(app.buttons["У меня есть код приглашения"].exists)
+        for _ in 0..<3 { tap(app.buttons["Дальше"]) }
+        tap(app.buttons["later"])
         XCTAssertTrue(app.buttons["Войти по номеру"].waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["buy"].exists)
         shot("ru-04-signin"); tap(app.buttons["Войти по номеру"])
         tap(app.textFields["phone"]); app.textFields["phone"].typeText("9000000000")
@@ -99,6 +98,7 @@ final class ScreensTests: XCTestCase {
         tap(app.textFields["name"]); app.textFields["name"].typeText("Никита")
         shot("ru-06-name"); tap(app.buttons["Дальше"])
         shot("ru-07-permission"); tap(app.buttons["Продолжить"])
+        tap(app.buttons["Ввести код друга"]); tap(app.textFields["code"]); shot("ru-02-code"); app.textFields["code"].typeText("7k2m9qxd") // the last letter opens it
         XCTAssertTrue(app.buttons["Принять"].waitForExistence(timeout: 8))
         shot("ru-08-incoming"); tap(app.buttons["Принять"])
         XCTAssertTrue(app.buttons["manage"].waitForExistence(timeout: 8))
@@ -133,7 +133,8 @@ final class ScreensTests: XCTestCase {
         let person = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Anna Haro'")).firstMatch // comes with every simulator, has one number
         tap(person)
         let filled = app.textFields.matching(NSPredicate(format: "identifier == 'find-number' AND value == '555 522 8243'")).firstMatch
-        XCTAssertTrue(filled.waitForExistence(timeout: 10), "the number is in the field when the list has closed"); shot("en-08-from-contacts-map")
+        let ok = filled.waitForExistence(timeout: 10); shot("en-08-from-contacts-map")
+        XCTAssertTrue(ok, "the number is not in the field; told to enter it: \(app.staticTexts["Enter the full number"].exists)")
         tap(app.buttons["find"]); XCTAssertTrue(app.buttons["buy"].waitForExistence(timeout: 5)); tap(app.buttons["close-offer"])
         tap(app.buttons["Sign in with Apple"]); tap(app.buttons["Continue"])
         XCTAssertTrue(app.buttons["visibility"].waitForExistence(timeout: 8)); XCTAssertFalse(app.textFields["search-number"].exists)
@@ -278,13 +279,13 @@ final class ScreensTests: XCTestCase {
     /// Every quickly typed letter must stay, with and without the dash.
     @MainActor func testCodeTypedQuickly() {
         let app = launch("en")
-        tap(app.buttons["I have an invite code"])
+        toMap(app); tap(app.buttons["Enter a friend’s code"])
         let field = app.textFields["code"]
         tap(field)
         for typed in ["8TKQ-G2CU", "7k2m9qxd", "ABCD-EFGH", "wxyz2345", "8TKQ-G2CU", "7K2M9QXD"] {
             field.typeText(typed)
-            XCTAssertTrue(app.staticTexts["Kate invites you to the map"].waitForExistence(timeout: 8)) // a whole code opens by itself
-            back(app); gone(app.staticTexts["Kate invites you to the map"])
+            XCTAssertTrue(app.buttons["Accept"].waitForExistence(timeout: 8)) // a whole code opens by itself
+            back(app); gone(app.buttons["Accept"])
             XCTAssertEqual(field.value as? String, typed.uppercased().replacingOccurrences(of: "-", with: ""))
             field.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap()
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 9))

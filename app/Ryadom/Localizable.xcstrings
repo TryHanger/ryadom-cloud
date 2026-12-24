@@ -65,22 +65,6 @@
         }
       }
     },
-    "%@ invites you to the map": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ invites you to the map"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ зовёт вас на карту"
-          }
-        }
-      }
-    },
     "%@ is on your map": {
       "localizations": {
         "en": {
@@ -1693,22 +1677,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "У меня есть код друга"
-          }
-        }
-      }
-    },
-    "I have an invite code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I have an invite code"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "У меня есть код приглашения"
           }
         }
       }

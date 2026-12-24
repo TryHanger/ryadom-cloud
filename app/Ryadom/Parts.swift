@@ -537,7 +537,7 @@ struct PhoneField: View {
             .padding(.leading, 16).padding(.trailing, 4).frame(maxWidth: .infinity).modifier(Edge())
         }
         .onChange(of: entry) { _, now in text = now.number }
-        .onChange(of: text) { _, now in if now.isEmpty, !entry.number.isEmpty { entry.type("") } }
+        .onChange(of: text) { _, now in if now != entry.number { entry.type(now, pasted: true) } } // changed from outside: cleared or chosen from the contacts
     }
 
     private func name(_ region: String) -> String { Locale.current.localizedString(forRegionCode: region) ?? region }

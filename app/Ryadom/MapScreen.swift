@@ -442,17 +442,17 @@ private struct FriendList: View {
         if open {
             let columns = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
             columns {
-                AsyncButton { await app.invite() } label: { way("square.and.arrow.up", L("Send an invitation"), premium: false) }.accessibilityIdentifier("invite")
-                Button { app.go(.phoneSearch) } label: { way("magnifyingglass", L("Find by phone number"), premium: session.me?.premium != true) }.accessibilityIdentifier("first-search")
+                AsyncButton { await app.invite() } label: { way("square.and.arrow.up", L("Send an invitation")) }.accessibilityIdentifier("invite")
+                Button { app.go(.phoneSearch) } label: { way("magnifyingglass", L("Find by phone number")) }.accessibilityIdentifier("first-search")
             }
             .buttonStyle(.press).padding(.top, 12)
             Button(L("I have a friend’s code")) { app.go(.code) }.buttonStyle(.main(.text)).padding(.top, 4)
         }
     }
 
-    private func way(_ icon: String, _ title: String, premium: Bool) -> some View {
+    private func way(_ icon: String, _ title: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.accent).frame(height: 28); Spacer(minLength: 0); if premium { PremiumTag() } }
+            Image(systemName: icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.accent).frame(height: 28)
             Text(title).font(.callout.weight(.semibold)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 42, alignment: .bottomLeading)
         }
         .padding(15).foregroundStyle(Color.ink).background(Color.accentSoft, in: .rect(cornerRadius: 24))

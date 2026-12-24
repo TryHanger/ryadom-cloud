@@ -20,7 +20,7 @@ final class RealServerTests: XCTestCase {
         _ = try XCTUnwrap(e.waitForExistence(timeout: seconds) ? e : nil, "\(e) is missing", line: line)
     }
 
-    /// First launch with a friend's code. The friend is only a script.
+    /// First launch, then a friend's code on the map. The friend is only a script.
     @MainActor private func meet() async throws -> (app: XCUIApplication, kate: String, point: [String: Any]) {
         continueAfterFailure = false
         let kate = try await call("POST", "/dev/login", ["provider": "google", "account": UUID().uuidString, "name": "Kate"])["access_token"] as! String
@@ -31,13 +31,13 @@ final class RealServerTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-noOffers"]
         app.launch()
-        try need(app.buttons["I have an invite code"], 10)
-        app.buttons["I have an invite code"].tap()
-        try need(app.textFields["code"], 5)
-        app.textFields["code"].tap(); app.textFields["code"].typeText(code) // the last letter opens it
-        try need(app.staticTexts["Kate invites you to the map"], 10)
-        try await Task.sleep(for: .seconds(1)) // the page has slid in
-        app.buttons["Continue"].tap()
+        for _ in 0..<3 {
+            try need(app.buttons["Next"], 10)
+            app.buttons["Next"].tap()
+            try await Task.sleep(for: .seconds(1)) // the page has slid in
+        }
+        try need(app.buttons["later"], 10)
+        app.buttons["later"].tap()
         try need(app.buttons["Sign in with Apple"], 5)
         app.buttons["Sign in with Apple"].tap()
         try need(app.textFields["name"], 10)
@@ -48,6 +48,10 @@ final class RealServerTests: XCTestCase {
         try need(system, 10)
         system.tap()
 
+        try need(app.buttons["I have a friend’s code"], 15)
+        app.buttons["I have a friend’s code"].tap()
+        try need(app.textFields["code"], 5)
+        app.textFields["code"].tap(); app.textFields["code"].typeText(code) // the last letter opens it
         try need(app.buttons["Accept"], 15)
         app.buttons["Accept"].tap()
         try need(app.buttons["manage"], 10)

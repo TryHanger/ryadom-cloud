@@ -4,12 +4,12 @@ import MapKit
 import SwiftUI
 
 /// First screens and signing in. A real stack of pages: the swipe back works on every step.
-/// From an advertisement: three pages, the search by number, prices, account. By a friend's code: the friend, then the account.
+/// From an advertisement: three pages, the search by number, prices, account. A friend's code is typed later, on the map.
 struct Welcome: View {
     @Environment(AppState.self) private var app
     @Environment(Session.self) private var session
     @AppStorage("seenIntro") private var seenIntro = false
-    enum Step: Hashable { case route, features, number, code, invited(Incoming), signIn, phone, sms }
+    enum Step: Hashable { case route, features, number, signIn, phone, sms }
     @State private var path: [Step] = []
     @State private var phone = ""
     @State private var wanted = ""
@@ -20,7 +20,7 @@ struct Welcome: View {
         @Bindable var app = app
         NavigationStack(path: $path) {
             Group {
-                if returning { SignIn { path.append(.phone) } } else { Found(next: { path.append(.route) }, code: { path.append(.code) }) }
+                if returning { SignIn { path.append(.phone) } } else { Found { path.append(.route) } }
             }
             .toolbar(.hidden, for: .navigationBar).look()
             .navigationDestination(for: Step.self) { step in
@@ -29,13 +29,6 @@ struct Welcome: View {
                     case .route: Route { path.append(.features) }
                     case .features: Features { path.append(.number) }
                     case .number: Number(phone: $wanted, find: offer) { done(); session.postponeOffers(); path.append(.signIn) }
-                    case .code: EnterCode { path.append(.invited($0)) }
-                    case .invited(let i): Invited(incoming: i) {
-                        session.savedCode = InviteCode(i.code)
-                        session.postponeOffers()
-                        done()
-                        path.append(.signIn)
-                    }
                     case .signIn: SignIn { path.append(.phone) }
                     case .phone: Phone(phone: $phone) { path.append(.sms) }
                     case .sms: Sms(phone: phone)
@@ -121,14 +114,12 @@ struct Form2<Content: View, Buttons: View>: View {
 /// Why people come from the advertisement.
 private struct Found: View {
     var next: () -> Void
-    var code: () -> Void
     var body: some View {
         Poster(kind: .search) {
             Dots(n: 1).padding(.bottom, 4)
             Text(L("Find someone close by phone number")).title()
             Text(L("Don’t worry about your family, just check where they are")).foregroundStyle(Color.quiet)
             Button(L("Next"), action: next).buttonStyle(.main).padding(.top, 12)
-            Button(L("I have an invite code"), action: code).font(.callout.weight(.semibold)).foregroundStyle(Color.accent).frame(maxWidth: .infinity, minHeight: 44).buttonStyle(.press).padding(.bottom, -14)
         }
     }
 }
@@ -208,7 +199,6 @@ private struct Number: View {
     @Environment(\.dynamicTypeSize) private var size
     @State private var error = ""
     @State private var choosing = false
-    @State private var picked = 0
 
     var body: some View {
         Group {
@@ -237,7 +227,7 @@ private struct Number: View {
     }
 
     private var title: some View { Text(L("Enter a number to see where they are")).title(26) }
-    @ViewBuilder private var field: some View { PhoneField(text: $phone, id: "find-number").id(picked); ErrorLine(text: error) }
+    @ViewBuilder private var field: some View { PhoneField(text: $phone, id: "find-number"); ErrorLine(text: error) }
     private var search: some View {
         Button(L("Find")) {
             guard PhoneNumber(phone).isComplete else { error = L("Enter the full number"); return }
@@ -256,7 +246,7 @@ private struct Number: View {
         var e = PhoneEntry(region: Locale.current.region?.identifier ?? "")
         e.type(number, pasted: true)
         phone = e.number
-        picked += 1 // the field starts anew with this number
+        if !e.isComplete { Task { error = L("Enter the full number") } } // after the change of the number has cleared the old error
     }
 
     /// The part of the world the phone is set to. Only a view of the map: no person is drawn on it.
@@ -296,71 +286,7 @@ private struct ContactPicker: UIViewControllerRepresentable {
         func contactPickerDidCancel(_ picker: CNContactPickerViewController) { parent.isOpen = false }
         func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) { take(contact.phoneNumbers.first?.value) }
         func contactPicker(_ picker: CNContactPickerViewController, didSelect p: CNContactProperty) { take(p.value as? CNPhoneNumber) }
-        private func take(_ n: CNPhoneNumber?) { parent.isOpen = false; if let n { parent.pick(n.stringValue) } }
-    }
-}
-
-private struct EnterCode: View {
-    @Environment(Session.self) private var session
-    var next: (Incoming) -> Void
-    @State private var text = ""
-    @State private var error = ""
-    @State private var checking = false
-
-    var body: some View {
-        Form2 {
-            Text(L("Friend’s code")).title()
-            Text(L("Ask your friend to open Invite and send the code.")).foregroundStyle(Color.quiet).padding(.bottom, 8)
-            CodeField(text: $text, error: $error, focus: true)
-            ErrorLine(text: error)
-        } buttons: {
-            AsyncButton(L("Continue")) { await check() }.buttonStyle(.main)
-        }
-        .onChange(of: text) { _, now in
-            error = ""
-            if InviteCode(now) != nil { Task { await check() } } // the last letter is enough
-        }
-    }
-
-    private func check() async {
-        guard !checking else { return }
-        checking = true
-        defer { checking = false }
-        error = ""
-        guard let code = InviteCode(text) else { error = L("A code looks like 7K2M9QXD"); return }
-        do { try await session.open(code) } catch { self.error = words(for: error); return }
-        guard let i = session.incoming else { return }
-        session.incoming = nil
-        hideKeyboard()
-        next(i)
-    }
-}
-
-/// The first thing an invited person sees: who calls them and what for. No prices on this way.
-private struct Invited: View {
-    var incoming: Incoming
-    var next: () -> Void
-    var body: some View {
-        Form2 {
-            VStack(spacing: 16) {
-                Ringed(avatar: Avatar(name: incoming.name, color: .person("5"), photo: incoming.avatar, size: 112), gap: 5)
-                Text(L("\(incoming.name) invites you to the map")).title().multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 26).padding(.horizontal, 18).background(Color.pop, in: .rect(cornerRadius: 36)).foregroundStyle(Color.onPop).padding(.bottom, 10)
-            line("mappin.and.ellipse", L("Live map"), L("See friends move"))
-            line("point.topleft.down.to.point.bottomright.curvepath", L("Distance"), L("How far everyone is"))
-            line("battery.25percent", L("Battery"), L("Know if a phone died"))
-        } buttons: {
-            Button(L("Continue"), action: next).buttonStyle(.main)
-        }
-    }
-
-    private func line(_ icon: String, _ title: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: icon).font(.title3).foregroundStyle(Color.accent).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) { Text(title).font(.headline); Text(text).foregroundStyle(Color.quiet) }
-        }
-        .padding(.top, 4).accessibilityElement(children: .combine)
+        private func take(_ n: CNPhoneNumber?) { parent.isOpen = false; parent.pick(n?.stringValue ?? "") }
     }
 }
 

@@ -12,12 +12,11 @@ struct PhoneSearchPage: View {
     @State private var requested = false
     @State private var waitingForPremium = false
     @State private var answering: PhoneRequest?
-    @State private var filled = 0
 
     var body: some View {
         Group { if requested { sent } else { ask } }
         .task {
-            if let saved = session.takeSavedPhone() { phone = saved; filled += 1; await search() }
+            if let saved = session.takeSavedPhone() { phone = saved; await search() }
             try? await session.loadPhoneRequests()
         }
         .onChange(of: phone) { error = "" }
@@ -44,7 +43,7 @@ struct PhoneSearchPage: View {
                         if !session.phoneRequests.isEmpty { requests }
                         Text(L("Find a person by phone number")).title(28)
                         Text(L("Enter a number to send a location request.")).foregroundStyle(Color.quiet)
-                        PhoneField(text: $phone, id: "search-number").id(filled)
+                        PhoneField(text: $phone, id: "search-number")
                         ErrorLine(text: error)
                         AsyncButton(L("Find")) { await search() }
                         .buttonStyle(.main).accessibilityIdentifier("search")
