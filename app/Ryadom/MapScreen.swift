@@ -42,12 +42,7 @@ struct MapScreen: View {
         .onChange(of: app.path.isEmpty) { _, empty in if empty { Task { await app.offer() } } }
         .onChange(of: session.friends.count) { Task { await app.offer() } }
         .onChange(of: session.shop == nil) { Task { await app.offer() } }
-        .onChange(of: chosen?.location == nil) { _, hidden in if hidden { app.trail = nil } } // the friend stopped sharing
-        .onChange(of: app.trail?.friend) { _, id in if id != nil { showWay() } else { fit() } }
-        .onChange(of: app.step) { showWay() }
-        .task(id: app.trail?.friend) { await app.followTrail() }
-        .task(id: app.trail?.day.day.filter { $0.kind == .stay }.map { PlaceNames.key($0.place) }) { for leg in app.trail?.day.day ?? [] where leg.kind == .stay { await app.places.find(leg.place) } }
-        .task(id: app.location.status) { await app.askMotion() }
+        .modifier(WayWatch(hidden: chosen?.location == nil, show: showWay, back: fit))
         .sensoryFeedback(.selection, trigger: app.selected)
         .alert(L("Stay visible when the app is closed"), isPresented: $askAlways) {
             Button(L("Continue")) { app.location.askAlways() }
@@ -70,27 +65,7 @@ struct MapScreen: View {
         // a tap on a friend chooses them, a tap on the empty map lets go
         return Map(position: $camera, selection: $app.selected) {
             if let trail = app.trail {
-                let day = trail.day, color = Color.person(trail.friend)
-                ForEach(day.day.indices, id: \.self) { i in
-                    let leg = day.day[i], way = day.line(i).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }, on = app.step == leg.from
-                    switch leg.kind {
-                    case .way:
-                        MapPolyline(coordinates: way).stroke(.white, style: .init(lineWidth: on ? 14 : 11, lineCap: .round, lineJoin: .round))
-                        MapPolyline(coordinates: way).stroke(on ? Color.accent : color, style: .init(lineWidth: on ? 8 : 6, lineCap: .round, lineJoin: .round))
-                    case .gap: // nobody knows which way it was
-                        MapPolyline(coordinates: way).stroke(on ? Color.accent : color, style: .init(lineWidth: 4, lineCap: .round, dash: [0.1, 10]))
-                    case .stay:
-                        if let to = leg.to { // at the last one stands the friend
-                            Annotation(clock(leg.from), coordinate: .init(latitude: leg.lat, longitude: leg.lon), anchor: .bottom) {
-                                WayMark(time: i == 0 ? L("Until \(clock(to))") : clock(leg.from) + "–" + clock(to), place: places[PlaceNames.key(leg.place)] ?? "", color: on ? .accent : color)
-                            }
-                            .annotationTitles(.hidden)
-                        }
-                    }
-                }
-                if let first = day.day.first, first.kind != .stay, let start = day.line(0).first {
-                    Annotation(L("Start"), coordinate: .init(latitude: start.lat, longitude: start.lon), anchor: .bottom) { WayMark(time: clock(first.from), place: L("Start"), color: color) }.annotationTitles(.hidden)
-                }
+                WayOnMap(day: trail.day, color: .person(trail.friend), step: app.step, places: places)
             } else if let me = session.myPoint, let to = chosen?.location {
                 // dots mean distance, a solid line is only for a way that was really passed
                 MapPolyline(coordinates: [me.coordinate, to.coordinate])
@@ -265,6 +240,65 @@ struct MapScreen: View {
             if let me = session.myPoint { show([me]) } else { askAlways = true }
         }
         .padding(.trailing, 16).padding(.bottom, 4)
+    }
+}
+
+/// The friend's path stays fresh, and the map shows the part that was chosen.
+private struct WayWatch: ViewModifier {
+    @Environment(AppState.self) private var app
+    var hidden: Bool
+    var show: () -> Void
+    var back: () -> Void
+
+    private var stays: [Point] { (app.trail?.day.day ?? []).filter { $0.kind == .stay }.map(\.place) }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: hidden) { _, now in if now { app.trail = nil } } // the friend stopped sharing
+            .onChange(of: app.trail?.friend) { _, id in if id != nil { show() } else { back() } }
+            .onChange(of: app.step) { show() }
+            .task(id: app.trail?.friend) { await app.followTrail() }
+            .task(id: stays.map(PlaceNames.key)) { for p in stays { await app.places.find(p) } }
+            .task(id: app.location.status) { await app.askMotion() }
+    }
+}
+
+private struct WayOnMap: MapContent {
+    var day: DayPath
+    var color: Color
+    var step: Date?
+    var places: [String: String]
+
+    var body: some MapContent {
+        ForEach(day.day.indices, id: \.self) { i in line(i) }
+        ForEach(day.day.indices, id: \.self) { i in mark(i) }
+        if let first = day.day.first, first.kind != .stay, let start = day.line(0).first {
+            Annotation(L("Start"), coordinate: place(start), anchor: .bottom) { WayMark(time: clock(first.from), place: L("Start"), color: color) }.annotationTitles(.hidden)
+        }
+    }
+
+    private func place(_ p: PathPoint) -> CLLocationCoordinate2D { .init(latitude: p.lat, longitude: p.lon) }
+    private func on(_ i: Int) -> Bool { step == day.day[i].from }
+
+    @MapContentBuilder private func line(_ i: Int) -> some MapContent {
+        let kind = day.day[i].kind, way = day.line(i).map(place), ink = on(i) ? Color.accent : color
+        if kind == .way {
+            MapPolyline(coordinates: way).stroke(.white, style: StrokeStyle(lineWidth: on(i) ? 14 : 11, lineCap: .round, lineJoin: .round))
+            MapPolyline(coordinates: way).stroke(ink, style: StrokeStyle(lineWidth: on(i) ? 8 : 6, lineCap: .round, lineJoin: .round))
+        } else if kind == .gap { // nobody knows which way it was
+            MapPolyline(coordinates: way).stroke(ink, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [0.1, 10]))
+        }
+    }
+
+    @MapContentBuilder private func mark(_ i: Int) -> some MapContent {
+        let leg = day.day[i]
+        if leg.kind == .stay, let to = leg.to { // at the last one stands the friend
+            let time = i == 0 ? L("Until \(clock(to))") : clock(leg.from) + "–" + clock(to)
+            Annotation(time, coordinate: leg.place.coordinate, anchor: .bottom) {
+                WayMark(time: time, place: places[PlaceNames.key(leg.place)] ?? "", color: on(i) ? .accent : color)
+            }
+            .annotationTitles(.hidden)
+        }
     }
 }
 
