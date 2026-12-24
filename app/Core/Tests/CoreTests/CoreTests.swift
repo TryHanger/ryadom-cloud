@@ -124,6 +124,17 @@ let settings = Settings(freeInvites: 1, premiumInvites: 20, maxFriends: 100, sta
         box.networkReturned()
         #expect(box.next(now: t0) == pt(100, at: 60))
     }
+    @Test func lateWayGoesInPartsAndNotOlderThanADay() {
+        var box = Outbox(sharing: true)
+        for i in 0..<451 { box.add(pt(Double(i) * 100, at: Double(i) * 200), staleAfter: stale) }
+        #expect(box.late.count == 451)
+        let now = t0 + 450 * 200
+        #expect(box.nextLate(now: now) == nil) // friends first need the newest place
+        box.delivered(box.next(now: now)!)
+        var parts: [Int] = []
+        while let p = box.nextLate(now: now) { #expect(box.nextLate(now: now) == nil); parts.append(p.count); box.deliveredLate(p) }
+        #expect(parts == [200, 200, 32]) // 18 points are older than a day
+    }
     @Test func turningOffForgetsEverything() {
         var box = Outbox(sharing: true)
         box.add(pt(), staleAfter: stale)
@@ -132,7 +143,7 @@ let settings = Settings(freeInvites: 1, premiumInvites: 20, maxFriends: 100, sta
         box.setSharing(false)
         box.failed(sent, now: t0) // the answer came after the switch
         box.add(pt(200, at: 120), staleAfter: stale)
-        #expect(box.waiting == nil && box.lastSent == nil)
+        #expect(box.waiting == nil && box.lastSent == nil && box.late.isEmpty)
         #expect(box.next(now: t0.addingTimeInterval(900)) == nil)
     }
     @Test func turningOnSendsSamePlaceAgain() { // the server deleted the point

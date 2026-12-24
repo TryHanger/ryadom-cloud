@@ -48,6 +48,22 @@
           }
         }
       }
+    },
+    "NSMotionUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends will see whether you were on foot, by bike or by car."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Друзья увидят, шли вы пешком, ехали на велосипеде или на машине."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

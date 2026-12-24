@@ -11,29 +11,118 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const pathStep = 50 // metres; smaller moves are GPS noise
+const (
+	pathStep     = 50               // metres; smaller moves are GPS noise
+	pathAccuracy = 65               // metres; worse points would draw the line through houses
+	stillHere    = 10 * time.Minute // a point at the same place is kept that often: it shows that the person has not left
+	pathDay      = 24 * time.Hour
+)
 
 type pathPoint struct {
-	Lat float64   `json:"lat"`
-	Lon float64   `json:"lon"`
-	At  time.Time `json:"at"`
+	Lat  float64   `json:"lat"`
+	Lon  float64   `json:"lon"`
+	At   time.Time `json:"at"`
+	Move *string   `json:"-"` // walk, bike, car; nil if the phone does not know
 }
 
 // addToPath runs in the transaction that saved the point, after sharing was checked.
-func addToPath(ctx context.Context, tx pgx.Tx, user string, p point) error {
-	if p.Approximate || p.Accuracy > 200 || time.Since(p.CapturedAt) > 24*time.Hour {
+// late: the point waited on the phone. Its own time then also decides who may see it, see visible_path.
+func addToPath(ctx context.Context, tx pgx.Tx, user string, p point, late bool) error {
+	if p.Approximate || p.Accuracy > pathAccuracy || time.Since(p.CapturedAt) > pathDay {
 		return nil
 	}
 	var lat, lon float64
-	err := tx.QueryRow(ctx, `SELECT lat, lon FROM path_points WHERE user_id = $1 ORDER BY at DESC LIMIT 1`, user).Scan(&lat, &lon)
+	var at time.Time
+	err := tx.QueryRow(ctx, `SELECT lat, lon, at FROM path_points WHERE user_id = $1 AND at <= $2 ORDER BY at DESC LIMIT 1`, user, p.CapturedAt).Scan(&lat, &lon, &at)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	if err == nil && metres(lat, lon, p.Lat, p.Lon) < pathStep {
+	if err == nil && metres(lat, lon, p.Lat, p.Lon) < pathStep && p.CapturedAt.Sub(at) < stillHere {
 		return nil
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO path_points (user_id, at, lat, lon) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, user, p.CapturedAt, p.Lat, p.Lon)
+	_, err = tx.Exec(ctx, `INSERT INTO path_points (user_id, at, saved_at, lat, lon) VALUES ($1, $2, CASE WHEN $5 THEN $2 ELSE now() END, $3, $4) ON CONFLICT DO NOTHING`,
+		user, p.CapturedAt, p.Lat, p.Lon, late)
 	return err
+}
+
+// putPath takes what the phone collected without a network, and how the person was moving.
+// The latest place on the friends' maps never changes here.
+func (s *Server) putPath(r *http.Request) (any, error) {
+	var in struct {
+		SentAt time.Time `json:"sent_at"`
+		Points []struct {
+			Lat      float64   `json:"lat"`
+			Lon      float64   `json:"lon"`
+			Accuracy float32   `json:"accuracy"`
+			At       time.Time `json:"at"`
+			Visit    bool      `json:"visit"` // iPhone's own guess about a stay: needed only where nothing else is known
+		} `json:"points"`
+		Moves []struct {
+			From time.Time `json:"from"`
+			To   time.Time `json:"to"`
+			Kind string    `json:"kind"`
+		} `json:"moves"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if len(in.Points) > 200 || len(in.Moves) > 500 {
+		return nil, errInput
+	}
+	for _, p := range in.Points {
+		if p.Lat < -90 || p.Lat > 90 || p.Lon < -180 || p.Lon > 180 || p.Accuracy < 0 {
+			return nil, errInput
+		}
+	}
+	for _, m := range in.Moves {
+		if m.Kind != "walk" && m.Kind != "bike" && m.Kind != "car" {
+			return nil, errInput
+		}
+	}
+	// the time of a late point decides who may see it, so the phone's clock must be right
+	if d := time.Since(in.SentAt); d > time.Minute || d < -time.Minute {
+		return nil, fail(400, "bad_clock")
+	}
+	ctx, id, now := r.Context(), me(r).UserID, time.Now()
+	return none{}, pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var sharing bool
+		var since time.Time
+		err := tx.QueryRow(ctx, `SELECT sharing, sharing_since FROM users WHERE id = $1 FOR SHARE`, id).Scan(&sharing, &since)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errAuth
+		}
+		if err != nil {
+			return err
+		}
+		if !sharing {
+			return fail(409, "sharing_off")
+		}
+		for _, visits := range []bool{false, true} { // visits last: they look at what is known
+			for _, p := range in.Points {
+				if p.Visit != visits || p.At.Before(since) || p.At.After(now) {
+					continue
+				}
+				if visits {
+					var known bool
+					if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM path_points WHERE user_id = $1 AND at BETWEEN $2::timestamptz - interval '5 minutes' AND $2::timestamptz + interval '5 minutes')`, id, p.At).Scan(&known); err != nil {
+						return err
+					}
+					if known {
+						continue
+					}
+				}
+				if err := addToPath(ctx, tx, id, point{Lat: p.Lat, Lon: p.Lon, Accuracy: p.Accuracy, CapturedAt: p.At.UTC()}, true); err != nil {
+					return err
+				}
+			}
+		}
+		for _, m := range in.Moves {
+			if _, err := tx.Exec(ctx, `UPDATE path_points SET move = $4 WHERE user_id = $1 AND at >= $2 AND at < $3`, id, m.From, m.To, m.Kind); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func metres(lat1, lon1, lat2, lon2 float64) float64 {
@@ -59,7 +148,7 @@ func (s *Server) friendPath(r *http.Request) (any, error) {
 	if !premium {
 		return nil, fail(402, "premium_required")
 	}
-	rows, err := s.db.Query(ctx, `SELECT lat, lon, at FROM visible_path WHERE viewer_id = $1 AND user_id = $2 ORDER BY at DESC LIMIT 3000`, my, id)
+	rows, err := s.db.Query(ctx, `SELECT lat, lon, at, move FROM visible_path WHERE viewer_id = $1 AND user_id = $2 ORDER BY at DESC LIMIT 10000`, my, id)
 	if err != nil {
 		return nil, err
 	}
@@ -68,53 +157,6 @@ func (s *Server) friendPath(r *http.Request) (any, error) {
 		return nil, err
 	}
 	slices.Reverse(list)
-	return map[string]any{"points": append([]pathPoint{}, list...), "stops": findStops(list)}, nil
-}
-
-const (
-	stopRadius = 100              // metres: around a building
-	stopTime   = 10 * time.Minute // shorter is a traffic light or a shop on the way
-	leftNear   = 1000             // metres: the next point is that close, so the person was here until about then
-)
-
-type stop struct {
-	Lat  float64   `json:"lat"`
-	Lon  float64   `json:"lon"`
-	From time.Time `json:"from"`
-	To   time.Time `json:"to"`
-}
-
-// findStops: the phone is silent while nobody moves, so a stay is a long pause before a point nearby.
-// After a pause that ends far away nobody knows when the person left, and no time is invented.
-// The last place is not a stop: the person may still be there.
-func findStops(p []pathPoint) []stop {
-	out := []stop{}
-	for i := 0; i < len(p); {
-		j, at, longest := i+1, i, time.Duration(0)
-		for ; j < len(p) && metres(p[i].Lat, p[i].Lon, p[j].Lat, p[j].Lon) <= stopRadius; j++ {
-			if d := p[j].At.Sub(p[j-1].At); d > longest {
-				at, longest = j-1, d
-			}
-		}
-		if j == len(p) {
-			break
-		}
-		left := p[j-1].At
-		if way := metres(p[j-1].Lat, p[j-1].Lon, p[j].Lat, p[j].Lon); way <= leftNear {
-			// the way to the next point took time too, count it as a walk
-			if t := p[j].At.Add(-time.Duration(way / 1.2 * float64(time.Second))); t.After(left) {
-				left = t
-			}
-			if left.Sub(p[j-1].At) > longest {
-				at = j - 1
-			}
-		}
-		if left.Sub(p[i].At) < stopTime {
-			i++
-			continue
-		}
-		out = append(out, stop{p[at].Lat, p[at].Lon, p[i].At, left})
-		i = j
-	}
-	return out
+	list = withoutJumps(list)
+	return map[string]any{"points": append([]pathPoint{}, list...), "stops": findStops(list), "day": tellDay(list, time.Now())}, nil
 }

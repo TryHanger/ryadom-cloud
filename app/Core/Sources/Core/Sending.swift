@@ -29,8 +29,27 @@ public struct SendingRules: Equatable, Sendable {
     }
 }
 
-/// Keeps the one point that still has to reach the server. No history: a newer point replaces the older one.
+/// A point of the way that has not reached the server yet.
+public struct LatePoint: Codable, Equatable, Sendable {
+    public var lat: Double
+    public var lon: Double
+    public var accuracy: Double
+    public var at: Date
+    /// iPhone's own guess about a stay, not a measurement.
+    public var visit: Bool
+}
+
+/// Keeps what still has to reach the server: the latest point for the map, where a newer one replaces the older one,
+/// and every point of the way for the friend's path.
 public struct Outbox: Equatable, Sendable {
+    /// Worse points would draw the line through houses. The server has the same limit.
+    static let lineAccuracy = 65.0
+    static let day: TimeInterval = 86400
+    static let maxLate = 5000, batch = 200
+
+    /// Only what was not delivered; empty while the network works.
+    public private(set) var late: [LatePoint] = []
+    private var sendingLate = false
     public private(set) var waiting: Point?
     public private(set) var lastSent: Point?
     public private(set) var sharing: Bool
@@ -39,8 +58,9 @@ public struct Outbox: Equatable, Sendable {
     private var retryAt = Date.distantPast
     private let rules: SendingRules
 
-    public init(sharing: Bool, rules: SendingRules = .init()) {
+    public init(sharing: Bool, late: [LatePoint] = [], rules: SendingRules = .init()) {
         self.sharing = sharing
+        self.late = late
         self.rules = rules
     }
 
@@ -48,7 +68,43 @@ public struct Outbox: Equatable, Sendable {
     public mutating func add(_ p: Point, staleAfter: TimeInterval) {
         guard sharing else { return }
         if let newest = waiting ?? inFlight, newest.capturedAt >= p.capturedAt { return }
-        if rules.shouldSend(p, after: waiting ?? inFlight ?? lastSent, staleAfter: staleAfter) { waiting = p }
+        if rules.shouldSend(p, after: waiting ?? inFlight ?? lastSent, staleAfter: staleAfter) {
+            waiting = p
+            if !p.approximate { keep(LatePoint(lat: p.lat, lon: p.lon, accuracy: p.accuracy, at: p.capturedAt, visit: false)) }
+        }
+    }
+
+    /// iPhone noticed that the person came somewhere or left.
+    public mutating func visited(_ p: Point) {
+        guard sharing, !p.approximate else { return }
+        keep(LatePoint(lat: p.lat, lon: p.lon, accuracy: p.accuracy, at: p.capturedAt, visit: true))
+    }
+
+    private mutating func keep(_ p: LatePoint) {
+        guard p.accuracy >= 0, p.accuracy <= Self.lineAccuracy else { return }
+        late.append(p)
+        if late.count > Self.maxLate { late.removeFirst(late.count - Self.maxLate) }
+    }
+
+    /// The part of the way to send now, after the latest point: friends need that one first.
+    public mutating func nextLate(now: Date) -> [LatePoint]? {
+        guard sharing, inFlight == nil, waiting == nil, !sendingLate, now >= retryAt else { return nil }
+        late.removeAll { now.timeIntervalSince($0.at) > Self.day }
+        guard !late.isEmpty else { return nil }
+        sendingLate = true
+        return Array(late.prefix(Self.batch))
+    }
+
+    public mutating func deliveredLate(_ sent: [LatePoint]) {
+        guard sendingLate else { return }
+        sendingLate = false
+        late.removeAll { sent.contains($0) }
+    }
+
+    public mutating func failedLate(now: Date) {
+        guard sendingLate else { return }
+        sendingLate = false
+        pause(now)
     }
 
     /// The point to send now. One request at a time, so an old point cannot arrive after a new one.
@@ -63,6 +119,7 @@ public struct Outbox: Equatable, Sendable {
         guard inFlight == p else { return }
         inFlight = nil
         lastSent = p
+        late.removeAll { !$0.visit && $0.at == p.capturedAt }
         failures = 0
         retryAt = .distantPast
     }
@@ -72,6 +129,10 @@ public struct Outbox: Equatable, Sendable {
         guard inFlight == p else { return }
         inFlight = nil
         if waiting == nil { waiting = p }
+        pause(now)
+    }
+
+    private mutating func pause(_ now: Date) {
         failures += 1
         retryAt = now.addingTimeInterval(min(300, pow(2, Double(min(failures, 9)))))
     }

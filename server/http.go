@@ -143,6 +143,7 @@ func (s *Server) routes() http.Handler {
 	m.HandleFunc("PUT /v1/me/avatar", s.private(s.putAvatar))
 	m.HandleFunc("DELETE /v1/me/avatar", s.private(s.deleteAvatar))
 	m.HandleFunc("PUT /v1/me/location", s.private(s.putLocation))
+	m.HandleFunc("PUT /v1/me/path", s.private(s.putPath))
 	m.HandleFunc("PUT /v1/me/battery", s.private(s.putBattery))
 	m.HandleFunc("GET /v1/users/{id}/avatar", s.private(s.getAvatar))
 

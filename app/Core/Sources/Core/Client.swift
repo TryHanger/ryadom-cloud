@@ -48,6 +48,8 @@ public struct APIError: Error, Equatable, Sendable {
         self.status = status
         self.code = code
     }
+    /// The same request will never be taken, trying again is useless.
+    var isFinal: Bool { (400..<500).contains(status) && status != 429 && status != 401 }
 }
 
 public struct Empty: Codable, Sendable { public init() {} }

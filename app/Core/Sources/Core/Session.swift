@@ -114,6 +114,12 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     /// A friend's code typed before signing in.
     public var savedCode: InviteCode?
 
+    /// How the person was moving between two moments. Asked from the sensor of the phone.
+    @ObservationIgnored public var moves: (@MainActor (Date, Date) async -> [Move])?
+    @ObservationIgnored private var movesAt = Date.distantPast
+    @ObservationIgnored private var keptAt = Date.distantPast
+    @ObservationIgnored private var kept = Kept(sharing: false, late: [])
+    @ObservationIgnored private let trail: any Vault
     @ObservationIgnored private let client: Client
     @ObservationIgnored private let vault: any Vault
     @ObservationIgnored private var outbox = Outbox(sharing: false)
@@ -127,10 +133,12 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     @ObservationIgnored private let pause: @Sendable (Double) async -> Void
 
     /// `install`: a random number for counting steps, new after every installation. Not an id of the phone.
-    public init(transport: any Transport, vault: any Vault, install: String = UUID().uuidString,
+    /// `trail`: a protected file for the way that waits for the network.
+    public init(transport: any Transport, vault: any Vault, trail: any Vault, install: String = UUID().uuidString,
                 pause: @escaping @Sendable (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) }) {
         client = Client(transport: transport, vault: vault)
         self.vault = vault
+        self.trail = trail
         self.pause = pause
         let id = install.lowercased(), old = vault.read("diary").flatMap { try? API.decoder().decode(Diary.self, from: $0) }
         diary = old?.install == id ? old! : Diary(install: id)
@@ -153,7 +161,12 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     private func enter() async {
         if entering == nil {
             entering = Task {
-                guard await client.isSignedIn else { phase = .signedOut; return }
+                guard await client.isSignedIn else { phase = .signedOut; keep(now: true); return }
+                // without a network the profile is unknown, but the way must go on being written
+                if let old = trail.read("trail").flatMap({ try? API.decoder().decode(Kept.self, from: $0) }), permission != false {
+                    kept = old
+                    outbox = Outbox(sharing: old.sharing, late: old.late)
+                }
                 phase = .signedIn
                 try? await loadMe()
                 await hideWithoutPermission()
@@ -225,6 +238,8 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
         await client.setTokens(nil)
         vault.write("invite", nil)
         outbox = Outbox(sharing: false)
+        keep(now: true)
+        movesAt = .distantPast
         sentAt = nil
         me = nil; friends = []; phoneRequests = []; phoneViews = []; friendsLoaded = false; avatars = [:]; incoming = nil; notice = nil; savedCode = nil; shop = nil; charge = nil
         phase = .signedOut
@@ -245,7 +260,8 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     private func apply(_ p: Profile) async {
         guard phase == .signedIn else { return }
         me = p
-        outbox.setSharing(p.sharing && permission != false)
+        outbox.networkReturned() // the server has just answered
+        setCollecting(p.sharing && permission != false)
         if let myPoint { outbox.add(myPoint, staleAfter: settings.staleAfter) }
         if p.hasAvatar, avatars[p.id] == nil { avatars[p.id] = try? await client.raw("GET", "/v1/users/\(p.id)/avatar") }
         await flush()
@@ -258,11 +274,11 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     }
 
     public func setSharing(_ on: Bool) async throws {
-        if !on { outbox.setSharing(false) } // stop sending before the server answers
+        if !on { setCollecting(false) } // stop sending before the server answers
         do {
             try await apply(guarded { try await self.client.call("PATCH", "/v1/me", Patch(sharing: on)) })
         } catch {
-            outbox.setSharing(me?.sharing ?? false)
+            setCollecting(me?.sharing ?? false)
             throw error
         }
     }
@@ -282,7 +298,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
         guard before != allowed, phase == .signedIn else { return }
         if !allowed {
             myPoint = nil
-            outbox.setSharing(false)
+            setCollecting(false)
             await hideWithoutPermission()
         }
     }
@@ -309,6 +325,50 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
         return outbox.sharing ? .skipped : .off
     }
 
+    /// iPhone noticed that the person came somewhere or left, maybe while the app was closed.
+    public func visited(_ points: [Point]) async {
+        if phase == .starting { await enter() }
+        guard phase == .signedIn else { return }
+        for p in points { outbox.visited(p) }
+        await flush()
+    }
+
+    // MARK: the way that waits for the network
+
+    private struct Kept: Codable, Equatable, Sendable { var sharing: Bool, late: [LatePoint] }
+
+    private func setCollecting(_ on: Bool) {
+        outbox.setSharing(on)
+        if on != kept.sharing { keep(now: true) }
+    }
+
+    /// At most once a minute, but what has to be forgotten is forgotten at once.
+    private func keep(now: Bool = false) {
+        let new = Kept(sharing: outbox.sharing, late: outbox.late)
+        if !new.sharing {
+            guard now || new != kept else { return }
+            trail.write("trail", nil)
+        } else if new != kept, now || new.late.isEmpty || Date.now.timeIntervalSince(keptAt) >= 60 {
+            trail.write("trail", try? API.encoder().encode(new))
+            keptAt = .now
+        } else { return }
+        kept = new
+    }
+
+    private struct Way: Encodable, Sendable { var sent_at = Date.now, points: [LatePoint] = [], moves: [Move] = [] }
+
+    /// How the person was moving since the last time. The sensor is late by some minutes, so a part is told twice.
+    public func tellMoves(now: Date = .now) async {
+        guard let moves, phase == .signedIn, outbox.sharing else { return }
+        let from = max(now.addingTimeInterval(-Outbox.day), movesAt.addingTimeInterval(-900)), before = movesAt
+        movesAt = now // two at once are not needed
+        let list = await moves(from, now)
+        guard !list.isEmpty else { return }
+        do {
+            let _: Empty = try await guarded { try await self.client.call("PUT", "/v1/me/path", Way(moves: Array(list.suffix(500)))) }
+        } catch { movesAt = before }
+    }
+
     private struct Charge: Encodable, Equatable, Sendable { var battery: Int, charging: Bool }
 
     /// The battery changes while the person sits still, and then no point is sent. The place and its time stay as they were.
@@ -327,27 +387,55 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     }
 
     private func flush() async {
-        while phase == .signedIn, let p = outbox.next(now: .now) {
-            do {
-                let _: Empty = try await guarded { try await self.client.call("PUT", "/v1/me/location", p) }
-                outbox.delivered(p)
-                sentAt = p.capturedAt
-                charge = p.battery.map { Charge(battery: $0, charging: p.charging ?? false) }
-            } catch let e as APIError where e.code == "sharing_off" {
-                outbox.setSharing(false) // turned off on another device
-                me?.sharing = false
-            } catch let e as APIError where (400..<500).contains(e.status) && e.status != 429 && e.status != 401 {
-                outbox.delivered(p) // the server will never take this point
-            } catch {
-                outbox.failed(p, now: .now)
-                retry?.cancel()
-                let wait = outbox.wait(now: .now)
-                retry = Task { [weak self, pause] in
-                    await pause(wait)
-                    if !Task.isCancelled { await self?.flush() }
-                }
-                return
-            }
+        defer { keep() }
+        var wasLate = false
+        while phase == .signedIn {
+            if let p = outbox.next(now: .now) {
+                guard await deliver({ try await self.client.call("PUT", "/v1/me/location", p) }, then: { ok in
+                    self.outbox.delivered(p)
+                    guard ok else { return }
+                    self.sentAt = p.capturedAt
+                    self.charge = p.battery.map { Charge(battery: $0, charging: p.charging ?? false) }
+                }, failed: { self.outbox.failed(p, now: .now) }) else { return }
+            } else if let part = outbox.nextLate(now: .now) {
+                guard await deliver({ try await self.client.call("PUT", "/v1/me/path", Way(points: part)) }, then: { _ in
+                    self.outbox.deliveredLate(part)
+                    wasLate = true
+                }, failed: { self.outbox.failedLate(now: .now) }) else { return }
+            } else { break }
+        }
+        if wasLate || Date.now.timeIntervalSince(movesAt) >= 300 { await tellMoves() }
+    }
+
+    /// `then(false)`: the server will never take this. Returns false when it has to wait for the network.
+    private func deliver(_ work: () async throws -> Empty, then: (Bool) -> Void, failed: () -> Void) async -> Bool {
+        do {
+            _ = try await guarded(work)
+            then(true)
+        } catch let e as APIError where e.code == "sharing_off" {
+            hiddenElsewhere()
+        } catch let e as APIError where e.isFinal {
+            then(false)
+        } catch {
+            failed()
+            tryLater()
+            return false
+        }
+        return true
+    }
+
+    /// Turned off on another device.
+    private func hiddenElsewhere() {
+        setCollecting(false)
+        me?.sharing = false
+    }
+
+    private func tryLater() {
+        retry?.cancel()
+        let wait = outbox.wait(now: .now)
+        retry = Task { [weak self, pause] in
+            await pause(wait)
+            if !Task.isCancelled { await self?.flush() }
         }
     }
 
@@ -478,10 +566,8 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
 
     /// Always asked anew: the friend may have hidden a moment ago.
     public func path(of id: String) async throws -> PathResult {
-        struct Answer: Decodable, Sendable { var points: [PathPoint], stops: [Stop]? }
-        do {
-            let a: Answer = try await guarded { try await self.client.call("GET", "/v1/friends/\(id)/path") }
-            return .path(DayPath(points: a.points, stops: a.stops ?? []))
+                do {
+            return try await .path(guarded { try await self.client.call("GET", "/v1/friends/\(id)/path") })
         } catch let e as APIError where e.code == "premium_required" {
             return .paywall
         }

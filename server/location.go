@@ -62,7 +62,7 @@ func (s *Server) putLocation(r *http.Request) (any, error) {
 			return err
 		}
 		if saved = tag.RowsAffected() == 1; saved {
-			return addToPath(ctx, tx, id, p)
+			return addToPath(ctx, tx, id, p, false)
 		}
 		return nil
 	})

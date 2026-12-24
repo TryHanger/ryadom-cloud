@@ -609,6 +609,38 @@
         }
       }
     },
+    "By bike": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By bike"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На велосипеде"
+          }
+        }
+      }
+    },
+    "By car": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By car"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На машине"
+          }
+        }
+      }
+    },
     "By continuing you accept": {
       "localizations": {
         "en": {
@@ -1569,6 +1601,22 @@
         }
       }
     },
+    "Here for %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Here for %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь уже %@"
+          }
+        }
+      }
+    },
     "Hide path": {
       "localizations": {
         "en": {
@@ -2113,6 +2161,22 @@
         }
       }
     },
+    "No data": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No data"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет данных"
+          }
+        }
+      }
+    },
     "No end date": {
       "localizations": {
         "en": {
@@ -2241,6 +2305,22 @@
         }
       }
     },
+    "On foot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On foot"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пешком"
+          }
+        }
+      }
+    },
     "On the map": {
       "localizations": {
         "en": {
@@ -2253,6 +2333,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "На карте"
+          }
+        }
+      }
+    },
+    "On the way": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the way"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В пути"
           }
         }
       }
@@ -3185,38 +3281,6 @@
         }
       }
     },
-    "Started at %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Started at %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Начало в %@"
-          }
-        }
-      }
-    },
-    "Started at %@, stops: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Started at %@, stops: %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Начало в %@, остановок: %@"
-          }
-        }
-      }
-    },
     "Stay visible when the app is closed": {
       "localizations": {
         "en": {
@@ -3501,6 +3565,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Это фото не подходит"
+          }
+        }
+      }
+    },
+    "Today": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сегодня"
           }
         }
       }
@@ -3965,6 +4045,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Год"
+          }
+        }
+      }
+    },
+    "Yesterday": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yesterday"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вчера"
           }
         }
       }

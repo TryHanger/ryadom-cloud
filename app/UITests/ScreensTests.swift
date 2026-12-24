@@ -170,6 +170,9 @@ final class ScreensTests: XCTestCase {
         tap(app.buttons.matching(identifier: "friend").element(boundBy: 0)); tap(app.buttons["history"])
         let hide = app.buttons.matching(NSPredicate(format: "identifier == 'history' AND label BEGINSWITH 'Скрыть путь'")).firstMatch
         XCTAssertTrue(hide.waitForExistence(timeout: 8)); shot("ru-17b-map-path")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Здесь уже 4'")).firstMatch.exists, "how long the friend has been there")
+        tap(app.buttons["leg-gap"].firstMatch); shot("ru-17c-path-gap"); tap(app.buttons["leg-gap"].firstMatch)
+        app.buttons["leg-gap"].firstMatch.swipeDown(); tap(app.buttons.matching(NSPredicate(format: "label CONTAINS 'На машине'")).firstMatch); shot("ru-17d-path-car")
         tap(app.buttons["history"]); gone(hide); tap(app.buttons["history"]); XCTAssertTrue(hide.waitForExistence(timeout: 8)); tap(app.buttons["close"]); gone(hide)
         tap(app.buttons["settings"]); shot("ru-18-settings"); app.swipeUp(); shot("ru-19-settings-end"); app.swipeDown()
         tap(app.buttons["profile"]); shot("ru-20-profile"); back(app)

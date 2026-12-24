@@ -43,8 +43,11 @@ struct MapScreen: View {
         .onChange(of: session.friends.count) { Task { await app.offer() } }
         .onChange(of: session.shop == nil) { Task { await app.offer() } }
         .onChange(of: chosen?.location == nil) { _, hidden in if hidden { app.trail = nil } } // the friend stopped sharing
-        .onChange(of: app.trail?.day.points) { _, p in if let p { show(p.map { Point(lat: $0.lat, lon: $0.lon, accuracy: 0, capturedAt: $0.at) }) } else { fit() } }
-        .task(id: app.trail?.day.stops) { for s in app.trail?.day.stops ?? [] { await app.places.find(s.point) } }
+        .onChange(of: app.trail?.friend) { _, id in if id != nil { showWay() } else { fit() } }
+        .onChange(of: app.step) { showWay() }
+        .task(id: app.trail?.friend) { await app.followTrail() }
+        .task(id: app.trail?.day.day.filter { $0.kind == .stay }.map { PlaceNames.key($0.place) }) { for leg in app.trail?.day.day ?? [] where leg.kind == .stay { await app.places.find(leg.place) } }
+        .task(id: app.location.status) { await app.askMotion() }
         .sensoryFeedback(.selection, trigger: app.selected)
         .alert(L("Stay visible when the app is closed"), isPresented: $askAlways) {
             Button(L("Continue")) { app.location.askAlways() }
@@ -67,14 +70,26 @@ struct MapScreen: View {
         // a tap on a friend chooses them, a tap on the empty map lets go
         return Map(position: $camera, selection: $app.selected) {
             if let trail = app.trail {
-                let way = trail.day.points.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }, color = Color.person(trail.friend)
-                MapPolyline(coordinates: way).stroke(.white, style: .init(lineWidth: 11, lineCap: .round, lineJoin: .round))
-                MapPolyline(coordinates: way).stroke(color, style: .init(lineWidth: 6, lineCap: .round, lineJoin: .round))
-                if let first = trail.day.points.first, trail.day.stops.first?.from != first.at {
-                    Annotation(L("Start"), coordinate: way[0], anchor: .bottom) { WayMark(time: clock(first.at), place: L("Start"), color: color) }.annotationTitles(.hidden)
+                let day = trail.day, color = Color.person(trail.friend)
+                ForEach(day.day.indices, id: \.self) { i in
+                    let leg = day.day[i], way = day.line(i).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }, on = app.step == leg.from
+                    switch leg.kind {
+                    case .way:
+                        MapPolyline(coordinates: way).stroke(.white, style: .init(lineWidth: on ? 14 : 11, lineCap: .round, lineJoin: .round))
+                        MapPolyline(coordinates: way).stroke(on ? Color.accent : color, style: .init(lineWidth: on ? 8 : 6, lineCap: .round, lineJoin: .round))
+                    case .gap: // nobody knows which way it was
+                        MapPolyline(coordinates: way).stroke(on ? Color.accent : color, style: .init(lineWidth: 4, lineCap: .round, dash: [0.1, 10]))
+                    case .stay:
+                        if let to = leg.to { // at the last one stands the friend
+                            Annotation(clock(leg.from), coordinate: .init(latitude: leg.lat, longitude: leg.lon), anchor: .bottom) {
+                                WayMark(time: i == 0 ? L("Until \(clock(to))") : clock(leg.from) + "–" + clock(to), place: places[PlaceNames.key(leg.place)] ?? "", color: on ? .accent : color)
+                            }
+                            .annotationTitles(.hidden)
+                        }
+                    }
                 }
-                ForEach(trail.day.stops) { s in
-                    Annotation(clock(s.from), coordinate: .init(latitude: s.lat, longitude: s.lon), anchor: .bottom) { WayMark(time: clock(s.from) + "–" + clock(s.to), place: places[PlaceNames.key(s.point)] ?? "", color: color) }.annotationTitles(.hidden)
+                if let first = day.day.first, first.kind != .stay, let start = day.line(0).first {
+                    Annotation(L("Start"), coordinate: .init(latitude: start.lat, longitude: start.lon), anchor: .bottom) { WayMark(time: clock(first.from), place: L("Start"), color: color) }.annotationTitles(.hidden)
                 }
             } else if let me = session.myPoint, let to = chosen?.location {
                 // dots mean distance, a solid line is only for a way that was really passed
@@ -118,6 +133,13 @@ struct MapScreen: View {
         guard !fitted, session.myPoint != nil || session.friends.contains(where: { $0.location != nil }) else { return }
         fitted = session.myPoint != nil
         fit()
+    }
+
+    /// The chosen line of the day, or the whole day.
+    private func showWay() {
+        guard let day = app.trail?.day else { return }
+        let points = app.step.flatMap { s in day.day.firstIndex { $0.from == s } }.map(day.line) ?? day.points
+        show(points.map { Point(lat: $0.lat, lon: $0.lon, accuracy: 0, capturedAt: $0.at) })
     }
 
     /// Me and the chosen friend, or me and everyone.
@@ -225,7 +247,7 @@ struct MapScreen: View {
     private func dock(_ height: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
             if let f = chosen {
-                FriendCard(friend: f, center: { if let p = f.location { show([p]) } })
+                FriendCard(friend: f, limit: height * (size.isAccessibilitySize ? 0.3 : 0.33), center: { if let p = f.location { show([p]) } })
                     .modifier(Pull(down: { app.selected = nil })).id(f.id).transition(slide)
             } else {
                 FriendList(open: $open, limit: height * (size.isAccessibilitySize ? 0.5 : 0.4))
@@ -263,7 +285,7 @@ private struct Pull: ViewModifier {
     }
 }
 
-extension Stop { var point: Point { Point(lat: lat, lon: lon, accuracy: 0, capturedAt: from) } }
+extension Leg { var place: Point { Point(lat: lat, lon: lon, accuracy: 0, capturedAt: from) } }
 
 func clock(_ at: Date) -> String { at.formatted(date: .omitted, time: .shortened) }
 
@@ -443,6 +465,7 @@ private struct FriendCard: View {
     @Environment(AppState.self) private var app
     @Environment(Session.self) private var session
     var friend: Friend
+    var limit: CGFloat
     var center: () -> Void
 
     var body: some View {
@@ -470,6 +493,14 @@ private struct FriendCard: View {
                     .accessibilityHidden(distance.isEmpty).accessibilityElement(children: .ignore).accessibilityLabel(distance)
             }
             if friend.location != nil, session.shop?.has("history") == true { history(shown) }
+            if let day = app.trail?.day { DayList(friend: friend, day: day, limit: limit) } else { controls }
+        }
+        .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 8)
+        .panel(tint)
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 12) {
             let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 8))
             row {
                 if friend.location == nil {
@@ -484,8 +515,6 @@ private struct FriendCard: View {
                 await app.run { try await session.setShare(on, with: friend.id) }
             }
         }
-        .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 8)
-        .panel(tint)
     }
 
     private func history(_ shown: Bool) -> some View {
@@ -494,7 +523,7 @@ private struct FriendCard: View {
                 Image(systemName: "point.topleft.down.to.point.bottomright.curvepath").font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).frame(width: 46, height: 46).background(Color.person(friend.id), in: .rect(cornerRadius: 15))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(shown ? L("Hide path") : L("Path")).font(.headline)
-                    Text(about ?? L("Last 24 hours")).font(.subheadline).foregroundStyle(Color.quiet)
+                    Text(L("Last 24 hours")).font(.subheadline).foregroundStyle(Color.quiet)
                     if size.isAccessibilitySize, session.me?.premium != true { PremiumTag() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -503,13 +532,6 @@ private struct FriendCard: View {
             .multilineTextAlignment(.leading).padding(9).padding(.trailing, 6).background(Color.card, in: .rect(cornerRadius: 24)).contentShape(.rect)
         }
         .buttonStyle(.press).accessibilityIdentifier("history")
-    }
-
-    /// The shown way in words.
-    private var about: String? {
-        guard let day = app.trail?.day, let first = day.points.first else { return nil }
-        let start = clock(first.at)
-        return day.stops.isEmpty ? L("Started at \(start)") : L("Started at \(start), stops: \(String(day.stops.count))")
     }
 
     private var tint: Color { Color(UIColor(.card).mixed(with: UIColor(.person(friend.id)), by: 0.15)) }
@@ -524,6 +546,100 @@ private struct FriendCard: View {
         Label(title, systemImage: icon).font(.callout.weight(.semibold)).lineLimit(size.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, minHeight: 50).padding(.horizontal, 10)
             .foregroundStyle(front).background(back, in: .rect(cornerRadius: 22))
+    }
+}
+
+/// The day in words. A tap shows that part on the map, one more tap shows the whole day again.
+private struct DayList: View {
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(AppState.self) private var app
+    @Environment(Session.self) private var session
+    var friend: Friend
+    var day: DayPath
+    var limit: CGFloat
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(day.day.indices, id: \.self) { i in
+                    if let title = date(i) { Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.quiet).padding(.horizontal, 10).padding(.top, 6) }
+                    row(i)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .defaultScrollAnchor(.bottom) // the latest is what people look for
+        .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize).frame(height: min(height, limit)).padding(.bottom, 6)
+    }
+
+    private func row(_ i: Int) -> some View {
+        let leg = day.day[i], on = app.step == leg.from
+        let line = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 11))
+        return Button { app.step = on ? nil : leg.from } label: {
+            line {
+                Image(systemName: icon(leg)).font(.system(size: 17, weight: .semibold)).foregroundStyle(leg.kind == .gap ? Color.quiet : .person(friend.id)).frame(width: 26).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title(leg)).font(.callout.weight(leg.kind == .stay ? .semibold : .regular))
+                    TimelineView(.periodic(from: .now, by: 30)) { t in Text(about(leg, now: t.date)).font(.subheadline).foregroundStyle(Color.quiet) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(time(i)).font(.subheadline).monospacedDigit().foregroundStyle(Color.quiet).layoutPriority(1)
+            }
+            .multilineTextAlignment(.leading).padding(.horizontal, 10).padding(.vertical, 7).frame(minHeight: 48)
+            .background(on ? Color.card : .clear, in: .rect(cornerRadius: 16)).contentShape(.rect)
+        }
+        .buttonStyle(.press).accessibilityIdentifier("leg-\(leg.kind.rawValue)").accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// Only if the day began yesterday.
+    private func date(_ i: Int) -> String? {
+        let c = Calendar.current, from = day.day[i].from
+        guard let first = day.day.first, !c.isDateInToday(first.from), i == 0 || !c.isDate(from, inSameDayAs: day.day[i - 1].from) else { return nil }
+        return c.isDateInToday(from) ? L("Today") : L("Yesterday")
+    }
+
+    private func icon(_ leg: Leg) -> String {
+        switch (leg.kind, leg.move) {
+        case (.stay, _): "mappin.circle.fill"
+        case (.gap, _): "ellipsis"
+        case (.way, .walk): "figure.walk"
+        case (.way, .bike): "bicycle"
+        case (.way, .car): "car.fill"
+        case (.way, nil): "point.topleft.down.to.point.bottomright.curvepath"
+        }
+    }
+
+    private func title(_ leg: Leg) -> String {
+        switch (leg.kind, leg.move) {
+        case (.stay, _): app.places.names[PlaceNames.key(leg.place)] ?? L("On the map")
+        case (.gap, _): L("No data")
+        case (.way, .walk): L("On foot")
+        case (.way, .bike): L("By bike")
+        case (.way, .car): L("By car")
+        case (.way, nil): L("On the way")
+        }
+    }
+
+    private func time(_ i: Int) -> String {
+        let leg = day.day[i]
+        guard let to = leg.to else { return clock(leg.from) }
+        return i == 0 && leg.kind == .stay ? L("Until \(clock(to))") : clock(leg.from) + "–" + clock(to)
+    }
+
+    private func about(_ leg: Leg, now: Date) -> String {
+        if let to = leg.to {
+            let time = lasting(to.timeIntervalSince(leg.from))
+            return leg.kind == .way ? time + " · " + distanceText(leg.metres) : time
+        }
+        // a silent phone does not prove that the person is still there
+        if let p = friend.location, session.state(of: friend, now: now) == .stale { return L("Last seen here \(seenText(p.capturedAt))") }
+        let time = lasting(now.timeIntervalSince(leg.from))
+        return L("Here for \(time)")
+    }
+
+    private func lasting(_ s: TimeInterval) -> String {
+        Duration.seconds(max(60, (s / 60).rounded() * 60)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
 }
 

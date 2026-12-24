@@ -33,6 +33,7 @@ targets:
         BGTaskSchedulerPermittedIdentifiers: [app.ryadom.battery]
         ServerURL: "http://127.0.0.1:8080"
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        NSMotionUsageDescription: "Friends will see whether you were on foot, by bike or by car."
         NSLocationWhenInUseUsageDescription: "Friends will see you on the map, and you will see how far they are."
         NSLocationAlwaysAndWhenInUseUsageDescription: "Friends will see you even when the app is closed. The location updates only when you move."
   RyadomUITests:

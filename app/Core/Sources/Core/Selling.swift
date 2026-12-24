@@ -142,18 +142,45 @@ public struct PathPoint: Codable, Equatable, Sendable {
     public init(lat: Double, lon: Double, at: Date) { self.lat = lat; self.lon = lon; self.at = at }
 }
 
-/// A place where the friend spent some time.
-public struct Stop: Codable, Equatable, Identifiable, Sendable {
-    public var lat: Double
-    public var lon: Double
+/// How the person was moving from one moment to another.
+public struct Move: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable { case walk, bike, car }
     public var from: Date
     public var to: Date
-    public var id: Date { from }
+    public var kind: Kind
+    public init(from: Date, to: Date, kind: Kind) { self.from = from; self.to = to; self.kind = kind }
+}
+
+/// One line of the friend's day.
+public struct Leg: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable { case stay, way, gap }
+    public var kind: Kind
+    public var from: Date
+    /// nil: still there.
+    public var to: Date?
+    public var lat: Double
+    public var lon: Double
+    public var metres: Double
+    public var move: Move.Kind?
+    /// Places in the list of points.
+    public var first: Int
+    public var last: Int
 }
 
 public struct DayPath: Codable, Equatable, Sendable {
     public var points: [PathPoint]
-    public var stops: [Stop]
+    public var day: [Leg]
+
+    /// The line of a leg. It starts and ends at the marks of the stays, not some metres away from them.
+    public func line(_ i: Int) -> [PathPoint] {
+        let leg = day[i]
+        guard leg.kind != .stay else { return [PathPoint(lat: leg.lat, lon: leg.lon, at: leg.from)] }
+        guard leg.first >= 0, leg.first <= leg.last, leg.last < points.count else { return [] }
+        var line = Array(points[leg.first...leg.last])
+        if i > 0, day[i - 1].kind == .stay { line[0].lat = day[i - 1].lat; line[0].lon = day[i - 1].lon }
+        if i + 1 < day.count, day[i + 1].kind == .stay { line[line.count - 1].lat = day[i + 1].lat; line[line.count - 1].lon = day[i + 1].lon }
+        return line
+    }
 }
 
 public enum PathResult: Equatable, Sendable { case path(DayPath), paywall }

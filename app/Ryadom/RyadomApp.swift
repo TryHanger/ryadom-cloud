@@ -37,10 +37,13 @@ struct Selling: Identifiable, Equatable { var trigger: String, auto = false; var
     let session: Session
     let location = LocationService()
     let places = PlaceNames()
+    private let motion = MotionSensor()
     var path: [Page] = []
     var selling: Selling?
     /// The friend's path drawn on the map.
-    var trail: (friend: String, day: DayPath)?
+    var trail: (friend: String, day: DayPath)? { didSet { if trail == nil { step = nil } } }
+    /// The line of the day the friend's path is shown at: when it began.
+    var step: Date?
     var selected: String? { didSet { if trail != nil, trail?.friend != selected { trail = nil } } }
     var toast: String?
     /// Counters that the phone answers with a light tap.
@@ -53,18 +56,21 @@ struct Selling: Identifiable, Equatable { var trigger: String, auto = false; var
         UIDevice.current.isBatteryMonitoringEnabled = true // before the first point
         #if DEBUG
         if Demo.isOn {
-            session = Session(transport: Demo.Server(), vault: Demo.Memory())
+            session = Session(transport: Demo.Server(), vault: Demo.Memory(), trail: Demo.Memory())
             places.names = Demo.places
             location.demo = Demo.me
         } else {
-            session = Session(transport: Network(), vault: Keychain(), install: Self.install)
+            session = Session(transport: Network(), vault: Keychain(), trail: ProtectedFile(), install: Self.install)
         }
         #else
-        session = Session(transport: Network(), vault: Keychain(), install: Self.install)
+        session = Session(transport: Network(), vault: Keychain(), trail: ProtectedFile(), install: Self.install)
         #endif
         session.market = (Locale.current.region?.identifier ?? "", Bundle.main.preferredLocalizations.first == "ru" ? "ru" : "en")
         location.onPoint = { [session] p in await session.moved(to: p) }
         location.isSharing = { [session] in session.me?.sharing }
+        location.onVisit = { [session] points in await session.visited(points) }
+        location.onRest = { [session] in await session.tellMoves() }
+        session.moves = { [motion] from, to in await motion.moves(from: from, to: to) }
         location.onPermission = { [session] ok in await session.setPermission(ok) }
         #if DEBUG
         if !Demo.isOn { Journal.shared.add("start") }
@@ -126,10 +132,36 @@ struct Selling: Identifiable, Equatable { var trigger: String, auto = false; var
         await run {
             switch try await self.session.path(of: id) {
             case .paywall: self.sell("history")
-            case .path(let p) where p.points.count < 2: self.say(L("No path yet. It appears when your friend moves"))
+            case .path(let p) where p.day.isEmpty: self.say(L("No path yet. It appears when your friend moves"))
             case .path(let p): if self.selected == id { self.trail = (id, p) }
             }
         }
+    }
+
+    /// While the path is open, it follows the friend.
+    func followTrail() async {
+        guard let id = trail?.friend else { return }
+        func latest() -> Date? { session.friends.first { $0.id == id }?.location?.capturedAt }
+        var seen = latest()
+        while true {
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled, trail?.friend == id else { return }
+            let now = latest()
+            guard now != seen, let answer = try? await session.path(of: id), trail?.friend == id else { continue }
+            seen = now
+            switch answer {
+            case .path(let p) where !p.day.isEmpty: trail = (id, p)
+            default: trail = nil
+            }
+        }
+    }
+
+    /// "On foot" or "by car" needs the motion sensor. Asked when the map is already in use, not together with the question about location.
+    func askMotion() async {
+        guard location.status == .authorizedAlways, session.me?.sharing == true, !session.friends.isEmpty else { return }
+        try? await Task.sleep(for: .seconds(4))
+        guard active, !Task.isCancelled, path.isEmpty, selling == nil else { return }
+        await motion.ask()
     }
 
     func showIncoming() {

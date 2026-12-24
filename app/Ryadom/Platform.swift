@@ -92,11 +92,32 @@ struct Keychain: Vault {
     }
 }
 
+/// The way that waits for the network. Protected by the phone's lock, not in backups, erased as soon as the person hides or signs out.
+struct ProtectedFile: Vault {
+    private var folder: URL { URL.applicationSupportDirectory.appending(path: "waiting") }
+    func read(_ key: String) -> Data? { try? Data(contentsOf: folder.appending(path: key)) }
+    func write(_ key: String, _ value: Data?) {
+        let file = folder.appending(path: key)
+        guard let value else { try? FileManager.default.removeItem(at: file); return }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var f = folder, v = URLResourceValues()
+            v.isExcludedFromBackup = true
+            try f.setResourceValues(v)
+            try value.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) // written while the phone is locked in a pocket
+        } catch { Logger(subsystem: "app.ryadom", category: "trail").error("not saved, code \((error as NSError).code, privacy: .public)") }
+    }
+}
+
 /// ADR-008: with "Always" the phone tells the place also in the background: precisely on the way, roughly while the person stays in one place.
 /// If the app is not running at all, iOS starts it on leaving the circle around the last place, on significant changes and on visits.
 @MainActor @Observable final class LocationService: NSObject {
     private(set) var status = CLAuthorizationStatus.notDetermined
     @ObservationIgnored var onPoint: (@MainActor (Point) async -> Session.Outcome)?
+    /// iPhone noticed when the person came somewhere or left.
+    @ObservationIgnored var onVisit: (@MainActor ([Point]) async -> Void)?
+    /// The way is over: time to tell how the person was moving.
+    @ObservationIgnored var onRest: (@MainActor () async -> Void)?
     @ObservationIgnored var onPermission: (@MainActor (Bool) async -> Void)?
     /// A made-up place for screenshots and UI tests.
     @ObservationIgnored var demo: Point?
@@ -246,6 +267,9 @@ struct Keychain: Vault {
             #if DEBUG
             if !active { Journal.shared.add("resting") }
             #endif
+            await onRest?()
+            try? await Task.sleep(for: .seconds(600)) // the sensor may be late by some minutes
+            if !Task.isCancelled { await onRest?() }
         }
     }
 
@@ -318,7 +342,10 @@ extension LocationService: CLLocationManagerDelegate {
         let who = ObjectIdentifier(manager)
         Task { @MainActor in
             if who == ObjectIdentifier(once) { return answered(l) }
-            if who == ObjectIdentifier(stream) { return await streamed(l) }
+            if who == ObjectIdentifier(stream) { // iOS may give several at once, each one is a part of the way
+                for l in locations { Task { await streamed(l) } }
+                return
+            }
             await send(l.coordinate, l.horizontalAccuracy, l.timestamp, "moved")
             await refresh("moved, now") // this one is often rough or a few minutes old
         }
@@ -337,7 +364,12 @@ extension LocationService: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
         let c = visit.coordinate, accuracy = visit.horizontalAccuracy
         let at = visit.departureDate == .distantFuture ? Date.now : min(visit.departureDate, .now)
-        Task { @MainActor in await send(c, accuracy, at, "visit") }
+        let known = [visit.arrivalDate, visit.departureDate].filter { $0 != .distantPast && $0 != .distantFuture && $0 <= .now }
+        Task { @MainActor in
+            let approximate = self.manager.accuracyAuthorization == .reducedAccuracy
+            await onVisit?(known.map { Point(lat: c.latitude, lon: c.longitude, accuracy: accuracy, approximate: approximate, capturedAt: $0) })
+            await send(c, accuracy, at, "visit")
+        }
     }
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
         let who = ObjectIdentifier(manager)

@@ -71,7 +71,7 @@ struct OfferTests {
     private func signedIn(_ server: FakeServer, _ vault: MemoryVault = MemoryVault(), install: String = "A") async throws -> Session {
         server.on("POST /v1/events", 204, "")
         server.on("GET /v1/paywall?region=KZ&lang=ru&install=\(install.lowercased())", 200, shopJSON)
-        let s = Session(transport: server, vault: vault, install: install)
+        let s = Session(transport: server, vault: vault, trail: MemoryVault(), install: install)
         s.market = ("KZ", "ru")
         await s.start()
         if s.phase == .signedOut { try await s.signInForTest(provider: "apple", account: "x", name: "N") }
@@ -108,7 +108,7 @@ struct OfferTests {
         let server = FakeServer(), vault = MemoryVault()
         _ = try await signedIn(server, vault, install: "A")
         await until("first") { server.bodies("POST /v1/events").joined().contains("signed_in") }
-        let s = Session(transport: server, vault: vault, install: "B")
+        let s = Session(transport: server, vault: vault, trail: MemoryVault(), install: "B")
         s.track("intro_done")
         await until("second") { server.bodies("POST /v1/events").last?.contains(#""install":"b""#) == true }
     }
@@ -118,7 +118,7 @@ struct OfferTests {
         let server = FakeServer(), vault = MemoryVault()
         server.on("POST /v1/events", 204, "")
         server.on("GET /v1/paywall?region=KZ&lang=ru&install=a", 200, shopJSON)
-        var s = Session(transport: server, vault: vault, install: "A")
+        var s = Session(transport: server, vault: vault, trail: MemoryVault(), install: "A")
         s.market = ("KZ", "ru")
         await s.start()
         #expect(s.phase == .signedOut)
@@ -127,7 +127,7 @@ struct OfferTests {
         s.paywallShown("onboarding_love", auto: true)
         try await s.buyForTest(plan: "year", trigger: "onboarding_love")
         #expect(s.paidPlan == "year" && server.count("POST /dev/premium") == 0)
-        s = Session(transport: server, vault: vault, install: "A") // the app was closed on the way
+        s = Session(transport: server, vault: vault, trail: MemoryVault(), install: "A") // the app was closed on the way
         s.market = ("KZ", "ru")
         await s.start()
         #expect(s.paidPlan == "year")
@@ -140,7 +140,7 @@ struct OfferTests {
         let server = FakeServer()
         server.on("POST /v1/events", 204, "")
         server.on("GET /v1/paywall?region=KZ&lang=ru&install=a", 200, shopJSON)
-        let s = Session(transport: server, vault: MemoryVault(), install: "A")
+        let s = Session(transport: server, vault: MemoryVault(), trail: MemoryVault(), install: "A")
         s.market = ("KZ", "ru")
         await s.start(); await s.loadShop()
         s.paywallShown("onboarding_far", auto: true); s.paywallClosed("onboarding_far", auto: true)
@@ -161,11 +161,14 @@ struct OfferTests {
         let s = try await signedIn(server)
         server.on("GET /v1/friends/f/path", 402, #"{"error":"premium_required"}"#)
         #expect(try await s.path(of: "f") == .paywall)
-        server.on("GET /v1/friends/f/path", 200, #"{"points":[{"lat":1,"lon":2,"at":"2026-12-23T10:00:00.5Z"}]}"#)
+        server.on("GET /v1/friends/f/path", 200, #"""
+            {"points":[{"lat":1,"lon":2,"at":"2026-12-23T10:00:00.5Z"},{"lat":1.001,"lon":2,"at":"2026-12-23T10:40:00Z"},{"lat":1.01,"lon":2,"at":"2026-12-23T10:50:00Z"}],"stops":[],
+             "day":[{"kind":"stay","from":"2026-12-23T10:00:00.5Z","to":"2026-12-23T10:40:00Z","lat":1.0005,"lon":2,"metres":0,"move":null,"first":0,"last":1},
+                    {"kind":"way","from":"2026-12-23T10:40:00Z","to":"2026-12-23T10:50:00Z","lat":0,"lon":0,"metres":1000,"move":"walk","first":1,"last":2},
+                    {"kind":"stay","from":"2026-12-23T10:50:00Z","to":null,"lat":1.01,"lon":2,"metres":0,"move":null,"first":2,"last":2}]}
+            """#)
         guard case .path(let p) = try await s.path(of: "f") else { Issue.record("no path"); return }
-        #expect(p.points.count == 1 && p.points[0].lon == 2 && p.stops.isEmpty) // a server without stops works too
-        server.on("GET /v1/friends/f/path", 200, #"{"points":[],"stops":[{"lat":1,"lon":2,"from":"2026-12-23T10:00:00Z","to":"2026-12-23T10:40:00Z"}]}"#)
-        guard case .path(let q) = try await s.path(of: "f") else { Issue.record("no stops"); return }
-        #expect(q.stops.count == 1 && q.stops[0].to.timeIntervalSince(q.stops[0].from) == 2400)
+        #expect(p.day.count == 3 && p.day[1].move == .walk && p.day[2].to == nil)
+        #expect(p.line(0).map(\.lat) == [1.0005] && p.line(1).map(\.lat) == [1.0005, 1.01]) // the line comes to the mark
     }
 }

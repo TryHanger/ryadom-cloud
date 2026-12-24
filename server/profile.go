@@ -85,7 +85,7 @@ func (s *Server) patchMe(r *http.Request) (any, error) {
 				return fail(409, "phone_required")
 			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE users SET name = COALESCE($2, name), email = CASE WHEN $3::text IS NULL THEN email ELSE NULLIF($3, '') END, sharing = COALESCE($4, sharing) WHERE id = $1`,
+		if _, err := tx.Exec(ctx, `UPDATE users SET name = COALESCE($2, name), email = CASE WHEN $3::text IS NULL THEN email ELSE NULLIF($3, '') END, sharing = COALESCE($4, sharing), sharing_since = CASE WHEN $4 AND NOT sharing THEN now() ELSE sharing_since END WHERE id = $1`,
 			id, in.Name, in.Email, in.Sharing); err != nil {
 			return err
 		}

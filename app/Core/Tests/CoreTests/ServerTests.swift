@@ -22,7 +22,7 @@ private struct RealServer: Transport {
 
 @MainActor @Suite(.enabled(if: address != nil)) struct ServerTests {
     private func person(_ name: String) async throws -> Session {
-        let s = Session(transport: RealServer(), vault: MemoryVault())
+        let s = Session(transport: RealServer(), vault: MemoryVault(), trail: MemoryVault())
         await s.start()
         await s.setPermission(true)
         try await s.signInForTest(provider: "apple", account: UUID().uuidString, name: name)

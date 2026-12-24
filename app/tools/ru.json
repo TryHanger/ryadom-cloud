@@ -248,8 +248,6 @@
   "Showing locations as of %@. We’ll update when you’re back online.": "Показываем места на %@. Обновим сами, когда появится связь.",
   "Sign in first, then restore": "Сначала войдите, потом восстановите",
   "Skip": "Пропустить",
-  "Started at %@": "Начало в %@",
-  "Started at %@, stops: %@": "Начало в %@, остановок: %@",
   "Terms": "Условия",
   "Then %@ a week": "Затем %@ в неделю",
   "Until %@": "До %@",
@@ -265,7 +263,15 @@
   "Works until": "Действует до",
   "You weren’t charged. Try again or check your payment method in Apple settings.": "Деньги не списаны. Попробуйте ещё раз или проверьте способ оплаты в настройках Apple.",
   "Your friends stay with you on a new phone.": "Друзья останутся с вами на новом телефоне.",
-  "When on, everyone with Premium who knows your number sees where you are. When off, they can only send you a request.": "Когда включено, все с Premium, кто знает ваш номер, видят, где вы. Когда выключено, они могут только отправить вам запрос."
+  "When on, everyone with Premium who knows your number sees where you are. When off, they can only send you a request.": "Когда включено, все с Premium, кто знает ваш номер, видят, где вы. Когда выключено, они могут только отправить вам запрос.",
+  "Today": "Сегодня",
+  "Yesterday": "Вчера",
+  "No data": "Нет данных",
+  "On foot": "Пешком",
+  "By bike": "На велосипеде",
+  "By car": "На машине",
+  "On the way": "В пути",
+  "Here for %@": "Здесь уже %@"
  },
  "system": {
   "CFBundleDisplayName": [
@@ -279,6 +285,10 @@
   "NSLocationAlwaysAndWhenInUseUsageDescription": [
    "Friends will see you even when the app is closed. The location updates only when you move.",
    "Друзья увидят вас, даже когда приложение закрыто. Точка обновляется, только когда вы перемещаетесь."
+  ],
+  "NSMotionUsageDescription": [
+   "Friends will see whether you were on foot, by bike or by car.",
+   "Друзья увидят, шли вы пешком, ехали на велосипеде или на машине."
   ]
  }
 }

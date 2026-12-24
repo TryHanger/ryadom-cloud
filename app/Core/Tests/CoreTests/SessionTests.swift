@@ -79,10 +79,10 @@ final class FakeServer: Transport, @unchecked Sendable {
 }
 
 @MainActor @Suite struct SessionTests {
-    let server = FakeServer(), vault = MemoryVault()
+    let server = FakeServer(), vault = MemoryVault(), trail = MemoryVault()
 
     func signedIn() async throws -> Session {
-        let s = Session(transport: server, vault: vault, pause: { _ in try? await Task.sleep(for: .milliseconds(1)) })
+        let s = Session(transport: server, vault: vault, trail: trail, pause: { _ in try? await Task.sleep(for: .milliseconds(1)) })
         await s.start()
         #expect(s.phase == .signedOut)
         await s.setPermission(true)
@@ -92,7 +92,7 @@ final class FakeServer: Transport, @unchecked Sendable {
 
     @Test func staysSignedInAfterRestart() async throws {
         _ = try await signedIn()
-        let again = Session(transport: server, vault: vault)
+        let again = Session(transport: server, vault: vault, trail: trail)
         await again.start()
         #expect(again.phase == .signedIn && again.me?.id == "me")
     }
@@ -168,9 +168,88 @@ final class FakeServer: Transport, @unchecked Sendable {
         await until("newest point arrived") { server.bodies("PUT /v1/me/location").last?.contains("\(pt(500).lat)") == true }
         s.deactivate()
     }
+    // MARK: the way without a network
+
+    private func late() -> Int { server.bodies("PUT /v1/me/path").last.map { $0.components(separatedBy: "\"visit\"").count - 1 } ?? 0 }
+
+    @Test func wayWithoutNetworkComesLater() async throws {
+        server.on("PUT /v1/me/path", 204, "")
+        let s = try await signedIn()
+        await s.moved(to: pt())
+        #expect(server.count("PUT /v1/me/path") == 0 && s.sentAt != nil)
+        server.setOffline(true)
+        for i in 1...5 { await s.moved(to: pt(Double(i) * 100, at: Double(i) * 60, acc: i == 2 ? 90 : 10)) }
+        server.setOffline(false)
+        s.activate()
+        await until("the way arrived") { late() > 0 }
+        s.deactivate()
+        #expect(server.count("PUT /v1/me/path") >= 1 && late() == 3) // the newest went as the place on the map, the rough one stayed
+    }
+    @Test func wayOutlivesTheApp() async throws {
+        server.on("PUT /v1/me/path", 204, "")
+        let first = try await signedIn()
+        server.setOffline(true)
+        await first.moved(to: pt())
+        let second = Session(transport: server, vault: vault, trail: trail, pause: { _ in try? await Task.sleep(for: .seconds(60)) })
+        await second.moved(to: pt(200, at: 60)) // iOS woke the app, there is still no network
+        #expect(second.me == nil)
+        server.setOffline(false)
+        await second.moved(to: pt(400, at: 120))
+        await second.start()
+        second.activate()
+        await until("the way arrived") { late() > 0 }
+        second.deactivate()
+        #expect(late() >= 1 && server.bodies("PUT /v1/me/path").joined().contains("\(pt().lat)"))
+    }
+    @Test func hidingErasesTheWaitingWay() async throws {
+        let s = try await signedIn()
+        server.setOffline(true)
+        await s.moved(to: pt())
+        #expect(trail.read("trail") != nil)
+        await #expect(throws: (any Error).self) { try await s.setSharing(false) } // the server has not heard it, the phone has
+        #expect(trail.read("trail").map { !String(decoding: $0, as: UTF8.self).contains(#""lat""#) } ?? true)
+        server.setOffline(false)
+        server.on("PATCH /v1/me", 200, FakeServer.me(sharing: false))
+        try await s.setSharing(false)
+        #expect(trail.read("trail") == nil)
+        s.activate(); await until("connected") { server.connected }; s.deactivate()
+        #expect(server.count("PUT /v1/me/path") == 0)
+    }
+    @Test func signOutErasesTheWaitingWay() async throws {
+        let s = try await signedIn()
+        server.setOffline(true)
+        await s.moved(to: pt())
+        #expect(trail.read("trail") != nil)
+        server.setOffline(false)
+        try await s.signOut()
+        #expect(trail.read("trail") == nil)
+    }
+    @Test func refusedWayIsNotSentForever() async throws {
+        server.on("PUT /v1/me/path", 400, #"{"error":"bad_clock"}"#)
+        let s = try await signedIn()
+        await s.visited([pt(500)])
+        await s.visited([])
+        #expect(server.count("PUT /v1/me/path") == 1)
+        server.on("PUT /v1/me/path", 409, #"{"error":"sharing_off"}"#)
+        await s.visited([pt(600)])
+        #expect(s.me?.sharing == false && trail.read("trail") == nil)
+    }
+    @Test func movesAreToldWithThePoints() async throws {
+        server.on("PUT /v1/me/path", 204, "")
+        let s = try await signedIn()
+        var asked = 0
+        s.moves = { from, _ in asked += 1; return [Move(from: from, to: from + 60, kind: .walk)] }
+        await s.moved(to: pt())
+        await s.moved(to: pt(100, at: 60)) // too soon to ask the sensor again
+        #expect(asked == 1 && server.bodies("PUT /v1/me/path").last?.contains(#""kind":"walk""#) == true)
+        server.on("PATCH /v1/me", 200, FakeServer.me(sharing: false))
+        try await s.setSharing(false)
+        await s.tellMoves()
+        #expect(asked == 1)
+    }
     @Test func unknownListIsNotAnEmptyOne() async throws {
         _ = try await signedIn()
-        let s = Session(transport: server, vault: vault, pause: { _ in })
+        let s = Session(transport: server, vault: vault, trail: trail, pause: { _ in })
         server.setOffline(true)
         await s.start()
         #expect(s.phase == .signedIn && !s.friendsLoaded)
@@ -204,7 +283,7 @@ final class FakeServer: Transport, @unchecked Sendable {
         #expect(await s.batteryChanged(30, charging: false) == .off && server.count("PUT /v1/me/battery") == before)
     }
     @Test func secondSignInWaitsForTheFirst() async throws {
-        let s = Session(transport: server, vault: vault, pause: { _ in })
+        let s = Session(transport: server, vault: vault, trail: trail, pause: { _ in })
         await s.start()
         server.hold("POST /dev/login")
         let first = Task { try await s.signInForTest(provider: "apple", account: "account-a", name: "N") }
@@ -218,23 +297,23 @@ final class FakeServer: Transport, @unchecked Sendable {
     /// iOS wakes a closed app: the point may come before the app has read who is signed in.
     @Test func pointThatWokeTheAppIsSent() async throws {
         _ = try await signedIn() // leaves the sign-in in the vault
-        let woken = Session(transport: server, vault: vault, pause: { _ in })
+        let woken = Session(transport: server, vault: vault, trail: trail, pause: { _ in })
         #expect(await woken.moved(to: pt()) == .sent)
         #expect(server.count("PUT /v1/me/location") == 1)
         #expect(await woken.moved(to: pt(1, at: 60)) == .skipped)
     }
     @Test func pointAfterOfflineStartIsSent() async throws {
         _ = try await signedIn()
-        let woken = Session(transport: server, vault: vault, pause: { _ in })
+        let woken = Session(transport: server, vault: vault, trail: trail, pause: { _ in })
         server.setOffline(true)
         await woken.start()
         #expect(await woken.moved(to: pt()) == .waiting)
         server.setOffline(false)
         #expect(await woken.moved(to: pt(500, at: 60)) == .sent)
-        #expect(server.count("PUT /v1/me/location") == 1)
+        #expect(server.bodies("PUT /v1/me/location").last?.contains("\(pt(500).lat)") == true)
     }
     @Test func signedOutAppSendsNothing() async throws {
-        let s = Session(transport: server, vault: MemoryVault(), pause: { _ in })
+        let s = Session(transport: server, vault: MemoryVault(), trail: MemoryVault(), pause: { _ in })
         #expect(await s.moved(to: pt()) == .off)
         #expect(server.count("PUT /v1/me/location") == 0)
     }
@@ -255,7 +334,7 @@ final class FakeServer: Transport, @unchecked Sendable {
     @Test func permissionLostWhileClosedRemovesPoint() async throws {
         _ = try await signedIn()
         server.on("PATCH /v1/me", 200, FakeServer.me(sharing: false))
-        let again = Session(transport: server, vault: vault)
+        let again = Session(transport: server, vault: vault, trail: trail)
         await again.setPermission(false) // iOS tells this before the session is read
         await again.start()
         #expect(server.bodies("PATCH /v1/me") == [#"{"sharing":false}"#])
