@@ -23,6 +23,7 @@ type Server struct {
 	limits *Limiter
 	apple  *OIDC
 	google *OIDC
+	roads  *Roads
 	sms    func(phone, code string) error
 	remote atomic.Pointer[Remote] // edited on the admin page
 }

@@ -170,5 +170,10 @@ struct OfferTests {
         guard case .path(let p) = try await s.path(of: "f") else { Issue.record("no path"); return }
         #expect(p.day.count == 3 && p.day[1].move == .walk && p.day[2].to == nil)
         #expect(p.line(0).map(\.lat) == [1.0005] && p.line(1).map(\.lat) == [1.0005, 1.01]) // the line comes to the mark
+        var onStreets = p
+        onStreets.day[1].road = [[1.001, 2.0001], [1.005, 2.0001], [1.01, 2.0001]]
+        #expect(onStreets.line(1).map(\.lat) == [1.0005, 1.001, 1.005, 1.01, 1.01] && onStreets.line(1).map(\.lon) == [2, 2.0001, 2.0001, 2.0001, 2])
+        onStreets.day[1].road = [[1.001]] // a broken answer: the points are still there
+        #expect(onStreets.line(1) == p.line(1))
     }
 }

@@ -12,17 +12,18 @@ import (
 )
 
 const (
-	pathStep     = 50               // metres; smaller moves are GPS noise
+	pathStep     = 25               // metres; the phone does not send smaller moves either
 	pathAccuracy = 65               // metres; worse points would draw the line through houses
 	stillHere    = 10 * time.Minute // a point at the same place is kept that often: it shows that the person has not left
 	pathDay      = 24 * time.Hour
 )
 
 type pathPoint struct {
-	Lat  float64   `json:"lat"`
-	Lon  float64   `json:"lon"`
-	At   time.Time `json:"at"`
-	Move *string   `json:"-"` // walk, bike, car; nil if the phone does not know
+	Lat      float64   `json:"lat"`
+	Lon      float64   `json:"lon"`
+	At       time.Time `json:"at"`
+	Move     *string   `json:"-"` // walk, bike, car; nil if the phone does not know
+	Accuracy *float32  `json:"-"` // metres; nil for points saved before it was kept
 }
 
 // addToPath runs in the transaction that saved the point, after sharing was checked.
@@ -40,8 +41,8 @@ func addToPath(ctx context.Context, tx pgx.Tx, user string, p point, late bool) 
 	if err == nil && metres(lat, lon, p.Lat, p.Lon) < pathStep && p.CapturedAt.Sub(at) < stillHere {
 		return nil
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO path_points (user_id, at, saved_at, lat, lon) VALUES ($1, $2, CASE WHEN $5 THEN $2 ELSE now() END, $3, $4) ON CONFLICT DO NOTHING`,
-		user, p.CapturedAt, p.Lat, p.Lon, late)
+	_, err = tx.Exec(ctx, `INSERT INTO path_points (user_id, at, saved_at, lat, lon, accuracy) VALUES ($1, $2, CASE WHEN $5 THEN $2 ELSE now() END, $3, $4, $6) ON CONFLICT DO NOTHING`,
+		user, p.CapturedAt, p.Lat, p.Lon, late, p.Accuracy)
 	return err
 }
 
@@ -148,7 +149,7 @@ func (s *Server) friendPath(r *http.Request) (any, error) {
 	if !premium {
 		return nil, fail(402, "premium_required")
 	}
-	rows, err := s.db.Query(ctx, `SELECT lat, lon, at, move FROM visible_path WHERE viewer_id = $1 AND user_id = $2 ORDER BY at DESC LIMIT 10000`, my, id)
+	rows, err := s.db.Query(ctx, `SELECT lat, lon, at, move, accuracy FROM visible_path WHERE viewer_id = $1 AND user_id = $2 ORDER BY at DESC LIMIT 10000`, my, id)
 	if err != nil {
 		return nil, err
 	}
@@ -158,5 +159,17 @@ func (s *Server) friendPath(r *http.Request) (any, error) {
 	}
 	slices.Reverse(list)
 	list = withoutJumps(list)
-	return map[string]any{"points": append([]pathPoint{}, list...), "stops": findStops(list), "day": tellDay(list, time.Now())}, nil
+	day := tellDay(list, time.Now())
+	if len(list) > 0 {
+		s.roads.draw(ctx, list, day)
+		// drawing takes time, and the owner may have hidden the path meanwhile
+		var still bool
+		if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM visible_path WHERE viewer_id = $1 AND user_id = $2 AND at = $3)`, my, id, list[len(list)-1].At).Scan(&still); err != nil {
+			return nil, err
+		}
+		if !still {
+			list, day = nil, []leg{}
+		}
+	}
+	return map[string]any{"points": append([]pathPoint{}, list...), "stops": findStops(list), "day": day}, nil
 }

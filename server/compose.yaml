@@ -25,6 +25,8 @@ services:
       DEV_APP_DIR: /prototype
       APPLE_CLIENT_IDS: ${APPLE_CLIENT_IDS:-}
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      ROADS_URL: ${ROADS_URL:-}
+    networks: [default, roads]
     volumes: ["./settings.json:/settings.json:ro", "../prototype:/prototype:ro"]
     # only this computer; change to "8080:8080" to test from a phone in the same Wi-Fi
     ports: ["127.0.0.1:8080:8080"]
@@ -34,5 +36,27 @@ services:
       start_period: 10s
       start_interval: 1s
     restart: unless-stopped
+  # Our own street map (Valhalla, OpenStreetMap data): only the server can reach it, and it cannot reach the internet.
+  # Optional: without it the path is drawn straight from point to point. Setup: README, "Дороги".
+  roads:
+    image: ghcr.io/valhalla/valhalla-scripted:3.9.3
+    profiles: [roads]
+    environment: { use_tiles_ignore_pbf: "True", force_rebuild: "False", update_existing_config: "False", build_admins: "False", build_time_zones: "False", server_threads: "4" }
+    volumes: ["roads:/custom_files"]
+    networks: [roads]
+    mem_limit: 2g
+    logging: { driver: none } # its own log would keep places
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8002/status"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
+    restart: unless-stopped
+networks:
+  roads:
+    internal: true
 volumes:
   db:
+  roads:
+    external: true
+    name: ryadom-roads

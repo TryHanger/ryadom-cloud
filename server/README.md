@@ -21,6 +21,19 @@ http://127.0.0.1:8080/admin/ : цены, таймер, тексты, прави�
 ## Настройки продукта
 `settings.json`: срок приглашения и когда точка считается старой. Лимиты друзей и тарифы берутся из админки. После правки: `docker compose restart server`.
 
+## Дороги
+Линия пути друга по улицам. Считает своя карта в контейнере `roads` (Valhalla, данные OpenStreetMap): в интернет она не ходит, снаружи недоступна, её журнал выключен. Без неё всё работает, путь рисуется прямыми от точки к точке.
+
+Подготовить карту (один раз, для Казахстана около 5 минут и 1 ГБ). Скачать файл страны с https://download.geofabrik.de в отдельную папку, сверить с `.md5` и собрать:
+
+    docker volume create ryadom-roads
+    docker run --rm -v ryadom-roads:/custom_files -v <папка>:/in:ro --user root --entrypoint cp ghcr.io/valhalla/valhalla-scripted:3.9.3 /in/kazakhstan.osm.pbf /custom_files/
+    docker run --rm -e serve_tiles=False -v ryadom-roads:/custom_files ghcr.io/valhalla/valhalla-scripted:3.9.3
+
+Включить: в `.env` строки `COMPOSE_PROFILES=roads` и `ROADS_URL=http://roads:8002`, затем обычный запуск. Выключить: убрать обе. Пороги доверия к дороге в начале `roads.go`.
+
+Прогоны: `TestWalks` ведёт выдуманного человека по известным маршрутам и измеряет линию, страница `walks/index.html` показывает его на карте. Как запустить, написано в `walks_test.go`.
+
 ## Тесты
     powershell -File test.ps1
 

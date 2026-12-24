@@ -1,0 +1,33 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Прогоны человечком</title><meta name="viewport" content="width=device-width">
+<!-- Shows what TestWalks made: a little person walks an invented route, the friend's line grows behind. Not a part of the app. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>body{margin:0;font:15px system-ui;display:flex;flex-direction:column;height:100vh}#map{flex:1}#top{padding:8px 12px;display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}
+select,button{font:inherit;padding:5px 9px}.k{display:inline-block;width:24px;height:0;border-top:5px solid;vertical-align:middle;margin-right:4px}.me{font-size:30px;line-height:36px;text-align:center}</style>
+<div id="top"><select id="s" aria-label="Маршрут"></select><button id="go">Пройти ещё раз</button>
+<label><input type="checkbox" id="t" checked><i class="k" style="color:#0a8f3c"></i>как шёл на самом деле</label><label><input type="checkbox" id="p" checked><i class="k" style="color:#e02020;border-top-style:dotted"></i>точки телефона по прямой</label>
+<span><i class="k" style="color:#5b3fe0"></i>что видит друг</span><span id="n"></span></div><div id="map"></div>
+<script>
+const $ = id => document.getElementById(id), map = L.map('map', { zoomControl: false, zoomSnap: 0.25 });
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+const layer = L.layerGroup().addTo(map); let all = [], frame;
+const len = l => l.slice(1).reduce((s, q, i) => s + map.distance(l[i], q), 0);
+function part(l, d) { const out = [l[0]]; for (let i = 1; i < l.length; i++) { const w = map.distance(l[i - 1], l[i]); if (w >= d) { const t = w ? d / w : 0; out.push([0, 1].map(k => l[i - 1][k] + (l[i][k] - l[i - 1][k]) * t)); return out; } d -= w; out.push(l[i]); } return out; }
+function show(walk = true) {
+  cancelAnimationFrame(frame); layer.clearLayers(); const o = all[$('s').value], a = k => o.Seeds.reduce((s, x) => s + x[k], 0) / o.Seeds.length;
+  $('n').textContent = `Дальше 8 м от пути: по прямой ${a('straight8').toFixed(1)} %, по дорогам ${a('road8').toFixed(1)} %`;
+  map.fitBounds(o.Truth, { padding: [40, 40], animate: false });
+  // like DayPath.line in the app: a way comes to the marks of the stays
+  const stay = i => o.Pieces[i]?.kind === 'stay' ? o.Pieces[i].line : [];
+  o.Pieces.filter(p => p.kind === 'stay').forEach(p => L.circleMarker(p.line[0], { radius: 9, color: '#fff', weight: 3, fillColor: '#5b3fe0', fillOpacity: 1 }).addTo(layer));
+  const pieces = o.Pieces.map((p, i) => ({ ...p, line: [...stay(i - 1), ...p.line, ...stay(i + 1)] })).filter(p => p.kind !== 'stay').map(p => ({ ...p, len: len(p.line), under: L.polyline([], { color: '#fff', weight: p.kind === 'gap' ? 0 : 11 }).addTo(layer),
+    over: L.polyline([], { color: '#5b3fe0', weight: p.kind === 'gap' ? 5 : 7, dashArray: p.kind === 'gap' ? '0.1 11' : null }).addTo(layer) }));
+  if ($('t').checked) L.polyline(o.Truth, { color: '#0a8f3c', weight: 3 }).addTo(layer);
+  if ($('p').checked) { L.polyline(o.Points, { color: '#e02020', weight: 2, dashArray: '2 5' }).addTo(layer); o.Points.forEach(q => L.circleMarker(q, { radius: 2.5, color: '#e02020', weight: 1, fillOpacity: 1 }).addTo(layer)); }
+  const me = L.marker(o.Truth[0], { icon: L.divIcon({ className: 'me', html: /машин|трасс/i.test(o.Name) ? '🚗' : /велос/i.test(o.Name) ? '🚲' : '🚶', iconSize: [36, 36] }) }).addTo(layer);
+  const whole = len(o.Truth), drawn = pieces.reduce((s, p) => s + p.len, 0);
+  const at = x => { me.setLatLng(part(o.Truth, whole * x).at(-1)); let d = drawn * x; for (const p of pieces) { const l = d > 0 ? part(p.line, d) : []; p.under.setLatLngs(l); p.over.setLatLngs(l); d -= p.len; } };
+  window.at = at; const start = performance.now(); const step = now => { const x = walk ? Math.min(1, (now - start) / 9000) : 1; at(x); if (x < 1) frame = requestAnimationFrame(step); }; step(start);
+}
+fetch('walks.json', { cache: 'no-store' }).then(r => r.json()).then(d => { all = d; d.forEach((o, i) => $('s').add(new Option(o.Name, i))); show(); });
+$('s').onchange = $('go').onclick = () => show(); $('t').onchange = $('p').onchange = () => show(false);
+</script></html>

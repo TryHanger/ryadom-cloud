@@ -23,6 +23,7 @@ type Config struct {
 	DatabaseURL   string
 	Secret        []byte // key for hashing short codes
 	AdminPassword string // no password, no admin page
+	RoadsURL      string // our own map service; empty = the path is straight from point to point
 	DevAppDir     string // folder with the clickable prototype, test mode only
 	Dev           bool   // SMS codes go to the console, /dev routes are on
 	AppleAud      []string
@@ -36,6 +37,7 @@ func loadConfig() (Config, error) {
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		Secret:        []byte(os.Getenv("CODE_SECRET")),
 		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
+		RoadsURL:      os.Getenv("ROADS_URL"),
 		DevAppDir:     os.Getenv("DEV_APP_DIR"),
 		Dev:           os.Getenv("DEV_MODE") == "1",
 		AppleAud:      list(os.Getenv("APPLE_CLIENT_IDS")),

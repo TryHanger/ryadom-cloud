@@ -18,7 +18,7 @@ import (
 func newServer(cfg Config, db *pgxpool.Pool) *Server {
 	return &Server{
 		cfg: cfg, db: db, hub: newHub(), limits: newLimiter(),
-		apple: newApple(cfg.AppleAud), google: newGoogle(cfg.GoogleAud),
+		apple: newApple(cfg.AppleAud), google: newGoogle(cfg.GoogleAud), roads: newRoads(cfg.RoadsURL),
 		sms: func(phone, code string) error {
 			if !cfg.Dev {
 				return fail(501, "provider_not_configured") // a real SMS provider is chosen before launch (Q-021)

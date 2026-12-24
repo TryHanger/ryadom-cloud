@@ -165,6 +165,8 @@ public struct Leg: Codable, Equatable, Sendable {
     /// Places in the list of points.
     public var first: Int
     public var last: Int
+    /// The way along the streets, pairs of latitude and longitude. Missing where the server is not sure.
+    public var road: [[Double]]?
 }
 
 public struct DayPath: Codable, Equatable, Sendable {
@@ -176,6 +178,13 @@ public struct DayPath: Codable, Equatable, Sendable {
         let leg = day[i]
         guard leg.kind != .stay else { return [PathPoint(lat: leg.lat, lon: leg.lon, at: leg.from)] }
         guard leg.first >= 0, leg.first <= leg.last, leg.last < points.count else { return [] }
+        if let road = leg.road, road.count > 1, road.allSatisfy({ $0.count == 2 }) {
+            var line = road.map { PathPoint(lat: $0[0], lon: $0[1], at: leg.from) }
+            // from the street to the door
+            if i > 0, day[i - 1].kind == .stay { line.insert(PathPoint(lat: day[i - 1].lat, lon: day[i - 1].lon, at: leg.from), at: 0) }
+            if i + 1 < day.count, day[i + 1].kind == .stay { line.append(PathPoint(lat: day[i + 1].lat, lon: day[i + 1].lon, at: leg.from)) }
+            return line
+        }
         var line = Array(points[leg.first...leg.last])
         if i > 0, day[i - 1].kind == .stay { line[0].lat = day[i - 1].lat; line[0].lon = day[i - 1].lon }
         if i + 1 < day.count, day[i + 1].kind == .stay { line[line.count - 1].lat = day[i + 1].lat; line[line.count - 1].lon = day[i + 1].lon }

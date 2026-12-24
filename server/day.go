@@ -34,6 +34,7 @@ type leg struct {
 	Move   *string    `json:"move"`
 	First  int        `json:"first"`
 	Last   int        `json:"last"`
+	Road   []spot     `json:"road,omitempty"` // the line along the streets; without it the points are joined
 }
 
 func (p pathPoint) to(q pathPoint) float64 { return metres(p.Lat, p.Lon, q.Lat, q.Lon) }
