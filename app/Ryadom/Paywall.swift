@@ -151,7 +151,7 @@ struct Paywall: View {
     private func promise(_ p: Shop.Plan, _ shop: Shop) -> String {
         let price = money(p.price, shop)
         return switch selling.trigger {
-        case "search": L("Search by number for \(price)")
+        case "search", "onboarding": L("Search by number for \(price)")
         case "history": L("See paths for \(price)")
         case "friend_limit": L("Invite more for \(price)")
         default: L("Get Premium for \(price)")

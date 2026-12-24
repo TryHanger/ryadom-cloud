@@ -12,10 +12,14 @@ struct PhoneSearchPage: View {
     @State private var requested = false
     @State private var waitingForPremium = false
     @State private var answering: PhoneRequest?
+    @State private var filled = 0
 
     var body: some View {
         Group { if requested { sent } else { ask } }
-        .task { try? await session.loadPhoneRequests() }
+        .task {
+            if let saved = session.takeSavedPhone() { phone = saved; filled += 1; await search() }
+            try? await session.loadPhoneRequests()
+        }
         .onChange(of: phone) { error = "" }
         .onChange(of: app.selling) { _, open in
             guard open == nil, waitingForPremium else { return }
@@ -40,11 +44,9 @@ struct PhoneSearchPage: View {
                         if !session.phoneRequests.isEmpty { requests }
                         Text(L("Find a person by phone number")).title(28)
                         Text(L("Enter a number to send a location request.")).foregroundStyle(Color.quiet)
-                        PhoneField(text: $phone, id: "search-number")
+                        PhoneField(text: $phone, id: "search-number").id(filled)
                         ErrorLine(text: error)
-                        AsyncButton { await search() } label: {
-                            if session.me?.premium == true { Text(L("Send request")) } else { Label(L("Continue with Premium"), systemImage: "star.fill") }
-                        }
+                        AsyncButton(L("Find")) { await search() }
                         .buttonStyle(.main).accessibilityIdentifier("search")
                     }
                     .fixedSize(horizontal: false, vertical: true)

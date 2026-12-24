@@ -21,11 +21,7 @@
     { "key": "groups", "status": "hidden", "listed": false, "en": "Groups of friends", "ru": "Группы друзей" }
   ],
   "screens": [
-    { "trigger": "onboarding", "on": true, "feature": "search", "title_en": "Unlock more with Premium", "title_ru": "Откройте больше с Premium" },
-    { "trigger": "onboarding_love", "on": true, "feature": "search", "title_en": "Stay close to the one you love", "title_ru": "Будьте ближе к любимому человеку" },
-    { "trigger": "onboarding_family", "on": true, "feature": "search", "title_en": "Your whole family on one map", "title_ru": "Вся семья на одной карте" },
-    { "trigger": "onboarding_friends", "on": true, "feature": "search", "title_en": "All your friends on one map", "title_ru": "Все друзья на одной карте" },
-    { "trigger": "onboarding_far", "on": true, "feature": "search", "title_en": "Family feels close, even far away", "title_ru": "Родные рядом, даже если далеко" },
+    { "trigger": "onboarding", "on": true, "feature": "search", "title_en": "Find a person by number", "title_ru": "Найдите человека по номеру" },
     { "trigger": "first_friend", "on": true, "feature": "friends", "title_en": "One is here. Who’s next?", "title_ru": "Один уже рядом. Кто следующий?" },
     { "trigger": "friend_limit", "on": true, "feature": "friends", "title_en": "Bring everyone together", "title_ru": "Соберите всех своих" },
     { "trigger": "search", "on": true, "feature": "search", "title_en": "Find a person by number", "title_ru": "Найдите человека по номеру" },

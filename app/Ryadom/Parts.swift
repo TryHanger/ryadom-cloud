@@ -499,8 +499,18 @@ struct PhoneField: View {
     @Binding var text: String
     var id: String
     var focus = false
-    @State private var entry = PhoneEntry(region: Locale.current.region?.identifier ?? "")
+    @State private var entry: PhoneEntry
     @Environment(\.isEnabled) private var enabled
+
+    /// A number that is already known is shown from the start.
+    init(text: Binding<String>, id: String, focus: Bool = false) {
+        _text = text
+        self.id = id
+        self.focus = focus
+        var e = PhoneEntry(region: Locale.current.region?.identifier ?? "")
+        if !text.wrappedValue.isEmpty { e.type(text.wrappedValue, pasted: true) }
+        _entry = State(initialValue: e)
+    }
 
     var body: some View {
         HStack(spacing: 8) {

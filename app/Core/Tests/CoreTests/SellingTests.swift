@@ -136,6 +136,21 @@ struct OfferTests {
         #expect(s.me?.premium == true && s.paidPlan == nil && server.count("POST /dev/premium") == 1)
     }
 
+    /// The number typed on the first launch is searched once, and only when it is paid for.
+    @Test func numberWaitsForPayment() async throws {
+        let server = FakeServer()
+        server.on("POST /v1/events", 204, "")
+        let s = Session(transport: server, vault: MemoryVault(), trail: MemoryVault(), install: "A")
+        await s.start()
+        s.savedPhone = "+77010000000"
+        #expect(s.takeSavedPhone() == nil)
+        try await s.signInForTest(provider: "apple", account: "x", name: "N")
+        #expect(s.me?.premium == false && s.takeSavedPhone() == nil)
+        server.on("GET /v1/me", 200, FakeServer.me(premium: true))
+        try await s.loadMe()
+        #expect(s.takeSavedPhone() == "+77010000000" && s.takeSavedPhone() == nil)
+    }
+
     @Test func offerSeenBeforeSigningInDoesNotRepeat() async throws {
         let server = FakeServer()
         server.on("POST /v1/events", 204, "")

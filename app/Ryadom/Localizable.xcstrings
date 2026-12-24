@@ -737,6 +737,22 @@
         }
       }
     },
+    "Choose from contacts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from contacts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать из контактов"
+          }
+        }
+      }
+    },
     "Choose photo": {
       "localizations": {
         "en": {
@@ -941,22 +957,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Продолжить"
-          }
-        }
-      }
-    },
-    "Continue with Premium": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue with Premium"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Продолжить с Premium"
           }
         }
       }
@@ -1185,6 +1185,22 @@
         }
       }
     },
+    "Enter a number to see where they are": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a number to see where they are"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите номер, чтобы узнать местоположение"
+          }
+        }
+      }
+    },
     "Enter a number to send a location request.": {
       "localizations": {
         "en": {
@@ -1265,18 +1281,18 @@
         }
       }
     },
-    "Family far away": {
+    "Find": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Family far away"
+            "value": "Find"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Родных, которые далеко"
+            "value": "Найти"
           }
         }
       }
@@ -1873,6 +1889,22 @@
         }
       }
     },
+    "Later": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Позже"
+          }
+        }
+      }
+    },
     "Light": {
       "localizations": {
         "en": {
@@ -2045,54 +2077,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Управлять или отменить"
-          }
-        }
-      }
-    },
-    "My family": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "My family"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Семью"
-          }
-        }
-      }
-    },
-    "My friends": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "My friends"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Друзей"
-          }
-        }
-      }
-    },
-    "My partner": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "My partner"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Любимого человека"
           }
         }
       }
@@ -2945,22 +2929,6 @@
         }
       }
     },
-    "Send request": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send request"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отправить запрос"
-          }
-        }
-      }
-    },
     "Send the journal": {
       "localizations": {
         "en": {
@@ -3245,22 +3213,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выйти из аккаунта?"
-          }
-        }
-      }
-    },
-    "Skip": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skip"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пропустить"
           }
         }
       }
@@ -3761,22 +3713,6 @@
         }
       }
     },
-    "We’ll suggest where to start.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We’ll suggest where to start."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Подскажем, с чего начать."
-          }
-        }
-      }
-    },
     "We’ll text you a code. Friends won’t see your number.": {
       "localizations": {
         "en": {
@@ -3885,22 +3821,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Пока открыто"
-          }
-        }
-      }
-    },
-    "Who do you want on your map?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Who do you want on your map?"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Кого хотите видеть на карте?"
           }
         }
       }

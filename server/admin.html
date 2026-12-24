@@ -233,7 +233,7 @@ const views={
  screens:['Экран покупки',()=>{
   const s=cfg.screens.find(x=>x.trigger===occasion)||cfg.screens[0];occasion=s.trigger
   const gone=x=>x.trigger!=='settings'&&cfg.features.find(f=>f.key===x.feature)?.status==='hidden'
-  const list=h('ul',{className:'list'},cfg.screens.map(x=>h('li',{className:x===s?'on':''},h('button',{type:'button','aria-current':x===s?'true':null,onclick(){occasion=x.trigger;pv.plan=null;draw()}},S[x.trigger]||x.trigger,gone(x)?h('small',{},'Не виден: функция скрыта'):null),toggle(x.on,'Включить «'+(S[x.trigger]||x.trigger)+'»',v=>x.on=v))))
+  const list=h('ul',{className:'list'},cfg.screens.filter(x=>!x.trigger.startsWith('onboarding_')).map(x=>h('li',{className:x===s?'on':''},h('button',{type:'button','aria-current':x===s?'true':null,onclick(){occasion=x.trigger;pv.plan=null;draw()}},S[x.trigger]||x.trigger,gone(x)?h('small',{},'Не виден: функция скрыта'):null),toggle(x.on,'Включить «'+(S[x.trigger]||x.trigger)+'»',v=>x.on=v))))
   const ab=(s.trigger.startsWith('onboarding')||s.trigger==='settings')&&cfg.variants.filter(v=>v.title_ru||v.title_en).map(v=>v.key)
   const r=cfg.rules
   return[head('Экран покупки'),

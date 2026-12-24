@@ -113,6 +113,8 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     public var market = (region: "", lang: "en")
     /// A friend's code typed before signing in.
     public var savedCode: InviteCode?
+    /// The number typed before paying and signing in. Only in memory.
+    public var savedPhone: String?
 
     /// How the person was moving between two moments. Asked from the sensor of the phone.
     @ObservationIgnored public var moves: (@MainActor (Date, Date) async -> [Move])?
@@ -241,7 +243,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
         keep(now: true)
         movesAt = .distantPast
         sentAt = nil
-        me = nil; friends = []; phoneRequests = []; phoneViews = []; friendsLoaded = false; avatars = [:]; incoming = nil; notice = nil; savedCode = nil; shop = nil; charge = nil
+        me = nil; friends = []; phoneRequests = []; phoneViews = []; friendsLoaded = false; avatars = [:]; incoming = nil; notice = nil; savedCode = nil; savedPhone = nil; shop = nil; charge = nil
         phase = .signedOut
     }
 
@@ -689,6 +691,13 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
             try? await loadMe()
             return .paywall
         }
+    }
+
+    /// The number typed on the first launch, once, and only when it is paid for.
+    public func takeSavedPhone() -> String? {
+        guard phase == .signedIn, me?.premium == true else { return nil }
+        defer { savedPhone = nil }
+        return savedPhone
     }
 
     public func setPhoneSearch(_ on: Bool) async throws {

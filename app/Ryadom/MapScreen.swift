@@ -13,6 +13,8 @@ struct MapScreen: View {
     @State private var camera = MapCameraPosition.automatic
     @State private var fitted = false
     @State private var open = true
+    /// The card of the friend whose path is open, folded to a strip: the map is free.
+    @State private var low = false
     @State private var askAlways = false
 
     @Environment(\.dynamicTypeSize) private var size
@@ -51,19 +53,27 @@ struct MapScreen: View {
             Text(L("Choose “Always” in iPhone settings. Your location updates only when you move, to save battery."))
         }
         .task { app.signedIn(); fitOnce() }
+        .onChange(of: session.me?.premium == true, initial: true) { // the payment may reach the account after the map is open
+            if session.me?.premium == true, session.savedPhone != nil { app.go(.phoneSearch) }
+        }
         .onChange(of: session.friends.map(\.id)) { fit() }
         .onChange(of: session.myPoint == nil) { fitOnce() }
         .onChange(of: app.selected) { fit() }
+        .onChange(of: app.trail?.friend) { low = false }
+    }
+
+    /// While a path is open, a tap on the empty map does not close it: people move the map with the same finger.
+    private var picked: Binding<String?> {
+        Binding(get: { app.selected }, set: { if $0 != nil || app.trail == nil { app.selected = $0 } })
     }
 
     // MARK: map
 
     private var map: some View {
-        @Bindable var app = app
         // read here: the map does not notice what arrives after its pins were drawn, and the environment does not reach into them
         let photos = session.avatars, places = app.places.names
         // a tap on a friend chooses them, a tap on the empty map lets go
-        return Map(position: $camera, selection: $app.selected) {
+        return Map(position: $camera, selection: picked) {
             if let trail = app.trail {
                 WayOnMap(day: trail.day, color: .person(trail.friend), step: app.step, places: places)
             } else if let me = session.myPoint, let to = chosen?.location {
@@ -222,21 +232,22 @@ struct MapScreen: View {
     private func dock(_ height: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
             if let f = chosen {
-                FriendCard(friend: f, limit: max(120, min(height * 0.33, height - 480)), center: { if let p = f.location { show([p]) } })
-                    .modifier(Pull(down: { app.selected = nil })).id(f.id).transition(slide)
+                FriendCard(friend: f, low: $low, limit: max(120, min(height * 0.33, height - 480)), center: { if let p = f.location { show([p]) } })
+                    .modifier(Pull(down: { if app.trail == nil { app.selected = nil } else { low = true } }, up: { low = false })).id(f.id).transition(slide)
             } else {
                 FriendList(open: $open, limit: height * (size.isAccessibilitySize ? 0.5 : 0.4))
                     .modifier(Pull(down: { open = false }, up: { open = true })).transition(slide)
             }
         }
         .animation(calm ? nil : .snappy, value: open)
+        .animation(calm ? nil : .snappy, value: low)
         .animation(calm ? nil : .snappy, value: app.selected)
         .padding(8)
     }
 
     private var showMe: some View {
         round("location", L("Show me")) {
-            app.selected = nil
+            if app.trail == nil { app.selected = nil }
             if let me = session.myPoint { show([me]) } else { askAlways = true }
         }
         .padding(.trailing, 16).padding(.bottom, 4)
@@ -499,6 +510,7 @@ private struct FriendCard: View {
     @Environment(AppState.self) private var app
     @Environment(Session.self) private var session
     var friend: Friend
+    @Binding var low: Bool
     var limit: CGFloat
     var center: () -> Void
 
@@ -506,36 +518,71 @@ private struct FriendCard: View {
         let distance = session.myPoint.flatMap { a in friend.location.map { distanceText(a.distance(to: $0)) } } ?? ""
         let shown = app.trail != nil
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(friend.name).title(23)
-                    PlaceText(friend: friend)
-                    HStack(spacing: 14) {
-                        Fresh(friend: friend, card: true).layoutPriority(1)
-                        if let p = friend.location { BatteryLabel(point: p) }
-                    }
-                    .font(.subheadline)
-                    if friend.location?.approximate == true { Text(L("Sharing approximate location")).font(.subheadline) }
-                }
-                .foregroundStyle(Color.ink).layoutPriority(1)
-                Spacer(minLength: 0)
-                Button { app.selected = nil } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).background(Color.card, in: .circle) }
-                    .buttonStyle(.press).accessibilityLabel(L("Close")).accessibilityIdentifier("close")
+            if shown {
+                Button { low.toggle() } label: { Capsule().fill(Color.ink.opacity(0.22)).frame(width: 38, height: 5).frame(maxWidth: .infinity, minHeight: 24).contentShape(.rect) }
+                    .buttonStyle(.press).accessibilityLabel(L("Collapse or expand the list")).accessibilityIdentifier("fold").padding(.top, -14).padding(.bottom, -10)
             }
-            if !shown { // the way needs the room on the map
-                ThreadLine(from: session.myAvatar(52), to: session.avatar(friend, 52), middle: distance, waiting: distance.isEmpty, ground: tint)
-                    .accessibilityHidden(distance.isEmpty).accessibilityElement(children: .ignore).accessibilityLabel(distance)
-            }
-            if friend.location != nil, session.shop?.has("history") == true { history(shown) }
-            if let day = app.trail?.day {
-                VStack(alignment: .leading, spacing: 4) {
-                    if day.day.contains(where: { $0.road != nil }) { roadsCredit }
-                    DayList(friend: friend, day: day, limit: limit)
-                }
-            } else { controls }
+            if shown, low { strip } else { full(shown, distance) }
         }
         .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 8)
         .panel(tint)
+    }
+
+    private var cross: some View {
+        Button { app.selected = nil } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).background(Color.card, in: .circle) }
+            .buttonStyle(.press).accessibilityLabel(L("Close")).accessibilityIdentifier("close")
+    }
+
+    /// Only who it is. A tap or a swipe up brings the day back.
+    private var strip: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                Button { low = false } label: {
+                    HStack(spacing: 12) {
+                        session.avatar(friend, 40)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(friend.name).font(.headline)
+                            PlaceText(friend: friend).font(.subheadline).foregroundStyle(Color.quiet)
+                        }
+                        .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .foregroundStyle(Color.ink).contentShape(.rect)
+                }
+                .buttonStyle(.press).accessibilityIdentifier("strip")
+                cross
+            }
+            if let day = app.trail?.day, day.day.contains(where: { $0.road != nil }) { roadsCredit } // the line is still on the map
+        }
+        .padding(.bottom, 6)
+    }
+
+    @ViewBuilder private func full(_ shown: Bool, _ distance: String) -> some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(friend.name).title(23)
+                PlaceText(friend: friend)
+                HStack(spacing: 14) {
+                    Fresh(friend: friend, card: true).layoutPriority(1)
+                    if let p = friend.location { BatteryLabel(point: p) }
+                }
+                .font(.subheadline)
+                if friend.location?.approximate == true { Text(L("Sharing approximate location")).font(.subheadline) }
+            }
+            .foregroundStyle(Color.ink).layoutPriority(1)
+            Spacer(minLength: 0)
+            cross
+        }
+        if !shown { // the way needs the room on the map
+            ThreadLine(from: session.myAvatar(52), to: session.avatar(friend, 52), middle: distance, waiting: distance.isEmpty, ground: tint)
+                .accessibilityHidden(distance.isEmpty).accessibilityElement(children: .ignore).accessibilityLabel(distance)
+        }
+        if friend.location != nil, session.shop?.has("history") == true { history(shown) }
+        if let day = app.trail?.day {
+            VStack(alignment: .leading, spacing: 4) {
+                if day.day.contains(where: { $0.road != nil }) { roadsCredit }
+                DayList(friend: friend, day: day, limit: limit)
+            }
+        } else { controls }
     }
 
     /// The licence of the street data asks for it next to the line.

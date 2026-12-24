@@ -1,16 +1,18 @@
+import ContactsUI
 import Core
+import MapKit
 import SwiftUI
 
 /// First screens and signing in. A real stack of pages: the swipe back works on every step.
-/// From an advertisement: three pages, one question, prices, account. By a friend's code: the friend, then the account.
+/// From an advertisement: three pages, the search by number, prices, account. By a friend's code: the friend, then the account.
 struct Welcome: View {
     @Environment(AppState.self) private var app
     @Environment(Session.self) private var session
     @AppStorage("seenIntro") private var seenIntro = false
-    enum Step: Hashable { case route, features, who, code, invited(Incoming), signIn, phone, sms }
+    enum Step: Hashable { case route, features, number, code, invited(Incoming), signIn, phone, sms }
     @State private var path: [Step] = []
     @State private var phone = ""
-    @State private var who = ""
+    @State private var wanted = ""
     /// Fixed for the whole visit, so the first page does not change under the open ones.
     @State private var returning = UserDefaults.standard.bool(forKey: "seenIntro")
 
@@ -25,8 +27,8 @@ struct Welcome: View {
                 Group {
                     switch step {
                     case .route: Route { path.append(.features) }
-                    case .features: Features { path.append(.who) }
-                    case .who: Who(who: $who, next: offer)
+                    case .features: Features { path.append(.number) }
+                    case .number: Number(phone: $wanted, find: offer) { done(); session.postponeOffers(); path.append(.signIn) }
                     case .code: EnterCode { path.append(.invited($0)) }
                     case .invited(let i): Invited(incoming: i) {
                         session.savedCode = InviteCode(i.code)
@@ -43,17 +45,21 @@ struct Welcome: View {
             }
         }
         .tint(path.last == .features ? .white : .accent) // the back arrow on the blue page
-        .sheet(item: $app.selling, onDismiss: { path.append(.signIn) }) { Paywall(selling: $0) }
+        .sheet(item: $app.selling, onDismiss: {
+            if session.paidPlan == nil { session.savedPhone = nil } // not paid: nothing to go on with
+            path.append(.signIn)
+        }) { Paywall(selling: $0) }
         .task { await session.loadShop() } // the prices are ready before they are needed
     }
 
     private func done() { seenIntro = true; session.track("intro_done") }
 
-    /// The answer only chooses the title. The purchase screen may be turned off on the admin page.
+    /// The number waits for the payment and the account, then the search goes on by itself. The purchase screen may be turned off on the admin page.
     private func offer() {
         done()
+        session.savedPhone = wanted
         if let shop = session.shop, !shop.screens.contains(where: { $0.trigger == "onboarding" }) { path.append(.signIn); return }
-        app.selling = Selling(trigger: who.isEmpty ? "onboarding" : "onboarding_" + who, auto: true)
+        app.selling = Selling(trigger: "onboarding", auto: true)
     }
 }
 
@@ -76,7 +82,7 @@ private struct Dots: View {
     var n: Int
     var body: some View {
         HStack(spacing: 7) {
-            ForEach(1..<5) { i in Capsule().fill(i == n ? Color.accent : .hairline).frame(width: i == n ? 24 : 7, height: 7) }
+            ForEach(1..<4) { i in Capsule().fill(i == n ? Color.accent : .hairline).frame(width: i == n ? 24 : 7, height: 7) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
     }
@@ -194,39 +200,103 @@ private struct Features: View {
     }
 }
 
-/// One question, may be skipped. The answer stays on the phone.
-private struct Who: View {
-    @Binding var who: String
-    var next: () -> Void
+/// The search itself: a number from the keyboard or from the contacts. "Later" goes on without it and without prices.
+private struct Number: View {
+    @Binding var phone: String
+    var find: () -> Void
+    var later: () -> Void
     @Environment(\.dynamicTypeSize) private var size
+    @State private var error = ""
+    @State private var choosing = false
+    @State private var picked = 0
 
     var body: some View {
-        Form2 {
-            Dots(n: 4).padding(.bottom, 8)
-            Text(L("Who do you want on your map?")).title()
-            Text(L("We’ll suggest where to start.")).foregroundStyle(Color.quiet)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: size.isAccessibilitySize ? 1 : 2), spacing: 10) {
-                tile("love", "heart", L("My partner")); tile("family", "house", L("My family"))
-                tile("friends", "person.2", L("My friends")); tile("far", "globe", L("Family far away"))
+        Group {
+            if size.isAccessibilitySize {
+                Form2 { title; field } buttons: { search; contacts; skip }
+            } else {
+                GeometryReader { g in
+                    let typing = g.safeAreaInsets.bottom > 100 // the keyboard: on a small phone there is room only for the search
+                    Map(initialPosition: .region(area)).mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
+                        .simultaneousGesture(TapGesture().onEnded { hideKeyboard() }) // the number pad has no key for that
+                        .safeAreaInset(edge: .bottom) {
+                            VStack(spacing: 10) {
+                                title.multilineTextAlignment(.center).padding(.bottom, 4)
+                                field
+                                search
+                                if !typing { contacts; skip.padding(.bottom, -12) }
+                            }
+                            .padding(20).panel(.card).padding(.horizontal, 8).padding(.bottom, 8)
+                        }
+                }
             }
-            .padding(.top, 12).sensoryFeedback(.selection, trigger: who)
-        } buttons: {
-            Button(L("Next"), action: next).buttonStyle(.main)
-            Button(L("Skip")) { who = ""; next() }.buttonStyle(.main(.text)).opacity(who.isEmpty ? 1 : 0).disabled(!who.isEmpty)
         }
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .background { ContactPicker(isOpen: $choosing, pick: take) }
+        .onChange(of: phone) { error = "" }
     }
 
-    private func tile(_ key: String, _ icon: String, _ title: String) -> some View {
-        let on = who == key
-        return Button { who = on ? "" : key } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                Image(systemName: icon).font(.system(size: 23, weight: .medium)).foregroundStyle(Color.accent).frame(height: 28)
-                Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: size.isAccessibilitySize ? 0 : 42, alignment: .bottomLeading)
-            }
-            .padding(14).foregroundStyle(Color.ink).background(on ? Color.accentSoft : .card, in: .rect(cornerRadius: 26))
-            .overlay { if on { RoundedRectangle(cornerRadius: 26).strokeBorder(Color.accent, lineWidth: 2) } }
+    private var title: some View { Text(L("Enter a number to see where they are")).title(26) }
+    @ViewBuilder private var field: some View { PhoneField(text: $phone, id: "find-number").id(picked); ErrorLine(text: error) }
+    private var search: some View {
+        Button(L("Find")) {
+            guard PhoneNumber(phone).isComplete else { error = L("Enter the full number"); return }
+            hideKeyboard()
+            find()
         }
-        .buttonStyle(.press).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("who-" + key)
+        .buttonStyle(.main).accessibilityIdentifier("find")
+    }
+    private var contacts: some View {
+        Button { hideKeyboard(); choosing = true } label: { Label(L("Choose from contacts"), systemImage: "person.2") }.buttonStyle(.main(.soft)).accessibilityIdentifier("contacts")
+    }
+    private var skip: some View { Button(L("Later"), action: later).buttonStyle(.main(.text)).accessibilityIdentifier("later") }
+
+    /// Contacts keep numbers in any form: 8 701…, (701)…, +49…
+    private func take(_ number: String) {
+        var e = PhoneEntry(region: Locale.current.region?.identifier ?? "")
+        e.type(number, pasted: true)
+        phone = e.number
+        picked += 1 // the field starts anew with this number
+    }
+
+    /// The part of the world the phone is set to. Only a view of the map: no person is drawn on it.
+    private var area: MKCoordinateRegion {
+        let (lat, lon, span): (Double, Double, Double) = switch Locale.current.region?.identifier ?? "" {
+        case "KZ", "KG", "UZ", "TJ", "TM": (46, 67, 28)
+        case "RU", "BY": (55, 42, 30)
+        case "US", "CA", "MX": (40, -96, 42)
+        default: (49, 14, 32)
+        }
+        return MKCoordinateRegion(center: .init(latitude: lat, longitude: lon), span: .init(latitudeDelta: span, longitudeDelta: span))
+    }
+}
+
+/// The contact list of iOS. The app gets only the chosen number and needs no permission.
+private struct ContactPicker: UIViewControllerRepresentable {
+    @Binding var isOpen: Bool
+    var pick: (String) -> Void
+
+    func makeUIViewController(context: Context) -> UIViewController { UIViewController() }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func updateUIViewController(_ c: UIViewController, context: Context) {
+        context.coordinator.parent = self
+        guard isOpen, c.presentedViewController == nil else { return }
+        let list = CNContactPickerViewController()
+        list.delegate = context.coordinator
+        list.displayedPropertyKeys = [CNContactPhoneNumbersKey]
+        list.predicateForEnablingContact = NSPredicate(format: "phoneNumbers.@count > 0")
+        list.predicateForSelectionOfContact = NSPredicate(format: "phoneNumbers.@count == 1") // one number: no second question
+        c.present(list, animated: true)
+    }
+
+    @MainActor final class Coordinator: NSObject, @preconcurrency CNContactPickerDelegate {
+        var parent: ContactPicker
+        init(_ p: ContactPicker) { parent = p }
+        func contactPickerDidCancel(_ picker: CNContactPickerViewController) { parent.isOpen = false }
+        func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) { take(contact.phoneNumbers.first?.value) }
+        func contactPicker(_ picker: CNContactPickerViewController, didSelect p: CNContactProperty) { take(p.value as? CNPhoneNumber) }
+        private func take(_ n: CNPhoneNumber?) { parent.isOpen = false; if let n { parent.pick(n.stringValue) } }
     }
 }
 

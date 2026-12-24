@@ -105,22 +105,37 @@ final class ScreensTests: XCTestCase {
         shot("ru-09-new-friend")
     }
 
-    /// From an advertisement: the pages, the answer, the payment, and only then the account.
+    /// From an advertisement: the pages, the number, the payment, the account, and the search goes on by itself.
     @MainActor func testPayBeforeSigningIn() {
         let app = launch("ru")
         tap(app.buttons["Дальше"]); sleep(6); shot("ru-50-route")
         tap(app.buttons["Дальше"]); sleep(4); shot("ru-51-features")
-        tap(app.buttons["Дальше"]); shot("ru-52-who")
-        tap(app.buttons["who-family"]); shot("ru-53-who-chosen"); tap(app.buttons["Дальше"])
-        XCTAssertTrue(app.staticTexts["Вся семья на одной карте"].waitForExistence(timeout: 5)); shot("ru-54-paywall")
+        tap(app.buttons["Дальше"]); shot("ru-52-number-map")
+        tap(app.buttons["find"]); XCTAssertTrue(app.staticTexts["Введите номер полностью"].waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["buy"].exists)
+        tap(app.textFields["find-number"]); app.textFields["find-number"].typeText("7011112233"); shot("ru-53-number-typed-map"); tap(app.buttons["find"])
+        XCTAssertTrue(app.staticTexts["Найдите человека по номеру"].waitForExistence(timeout: 5)); shot("ru-54-paywall")
         steady(app)
         tap(app.buttons["buy"]); tap(app.alerts.buttons["Показать ошибку оплаты"])
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "payment-failed").firstMatch.waitForExistence(timeout: 5)); shot("ru-55-payment-failed")
         tap(app.buttons["buy"]); tap(app.alerts.buttons["Включить для проверки"])
         XCTAssertTrue(app.staticTexts["Premium оплачен. Войдите, чтобы он сохранился"].waitForExistence(timeout: 8)); shot("ru-56-paid-signin")
         tap(app.buttons["Войти с Apple"]); tap(app.buttons["Продолжить"])
-        XCTAssertTrue(app.buttons["visibility"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["found-name"].waitForExistence(timeout: 12), "the number typed before paying is searched by itself"); shot("ru-57-found-map")
+        tap(app.buttons["На карту"]); XCTAssertTrue(app.buttons["visibility"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["premium"].waitForExistence(timeout: 2), "what is paid is not offered")
+    }
+
+    /// A number from the contact list of the phone, then the prices are closed: the app opens and does not search.
+    @MainActor func testNumberFromContacts() {
+        let app = launch("en")
+        for _ in 0..<3 { tap(app.buttons["Next"]) }
+        tap(app.buttons["contacts"])
+        let person = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Anna Haro'")).firstMatch // comes with every simulator, has one number
+        tap(person); XCTAssertTrue(app.buttons["find"].waitForExistence(timeout: 8))
+        XCTAssertEqual(app.textFields["find-number"].value as? String, "555 522 8243"); shot("en-08-from-contacts-map")
+        tap(app.buttons["find"]); XCTAssertTrue(app.buttons["buy"].waitForExistence(timeout: 5)); tap(app.buttons["close-offer"])
+        tap(app.buttons["Sign in with Apple"]); tap(app.buttons["Continue"])
+        XCTAssertTrue(app.buttons["visibility"].waitForExistence(timeout: 8)); XCTAssertFalse(app.textFields["search-number"].exists)
     }
 
     /// Choosing a plan must not move anything.
@@ -133,18 +148,21 @@ final class ScreensTests: XCTestCase {
         }
     }
 
-    /// The pages of an advertisement without an answer and without a payment.
+    /// The pages of an advertisement without a number: "Later" goes on without prices.
     @MainActor private func toMap(_ app: XCUIApplication, shots: String? = nil) {
         let en = app.buttons["Next"].waitForExistence(timeout: 8), next = en ? "Next" : "Дальше"
         func page(_ name: String, _ title: String) { XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), title); if let shots { shot(shots + name) } }
         page("01-found", en ? "Find someone close by phone number" : "Найдите близкого по номеру телефона"); tap(app.buttons[next])
         page("02-route", en ? "Your friend’s whole day in one line" : "Весь день друга одной линией"); tap(app.buttons[next])
         page("03-features", en ? "Everything that matters on one map" : "Всё важное на одной карте"); tap(app.buttons[next])
-        page("04-who", en ? "Who do you want on your map?" : "Кого хотите видеть на карте?"); tap(app.buttons[en ? "Skip" : "Пропустить"])
-        XCTAssertTrue(app.buttons["buy"].waitForExistence(timeout: 5))
-        if shots != "xl-" { XCTAssertLessThan(app.buttons["plan-life"].frame.maxY, app.buttons["buy"].frame.minY + 1, "all prices are seen without scrolling") }
-        if let shots { shot(shots + "05-paywall") }
-        tap(app.buttons["close-offer"])
+        page("04-number-map", en ? "Enter a number to see where they are" : "Введите номер, чтобы узнать местоположение")
+        if shots == "se-" {
+            tap(app.textFields["find-number"]); shot("se-05-number-typing-map")
+            XCTAssertLessThanOrEqual(app.buttons["find"].frame.maxY, app.keyboards.firstMatch.frame.minY, "the button is above the keyboard")
+            XCTAssertGreaterThan(app.staticTexts["Введите номер, чтобы узнать местоположение"].frame.minY, 20, "the title is on the screen")
+            app.coordinate(withNormalizedOffset: .init(dx: 0.7, dy: 0.12)).tap(); gone(app.keyboards.firstMatch) // a tap on the map puts the keyboard away
+        }
+        tap(app.buttons["later"]); XCTAssertFalse(app.buttons["buy"].exists)
         page("06-signin", en ? "Sign in so friends know it’s you" : "Войдите, чтобы друзья вас узнали"); tap(app.buttons[en ? "Sign in with Apple" : "Войти с Apple"])
         tap(app.buttons[en ? "Continue" : "Продолжить"])
         XCTAssertTrue(app.buttons["visibility"].waitForExistence(timeout: 8))
@@ -173,6 +191,14 @@ final class ScreensTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Здесь уже 4'")).firstMatch.exists, "how long the friend has been there")
         tap(app.buttons["leg-gap"].firstMatch); shot("ru-17c-path-gap"); tap(app.buttons["leg-gap"].firstMatch)
         app.buttons["leg-gap"].firstMatch.swipeDown(); tap(app.buttons.matching(NSPredicate(format: "label CONTAINS 'На машине'")).firstMatch); shot("ru-17d-path-car")
+        // a swipe down folds the card, the map can be moved and touched, a swipe up brings the day back
+        let fold = app.buttons["fold"], strip = app.buttons["strip"]
+        drag(fold, to: 0.5, 0.97, in: app); XCTAssertTrue(strip.waitForExistence(timeout: 5), "folded, not closed"); gone(app.buttons["leg-gap"].firstMatch)
+        XCTAssertGreaterThan(fold.frame.minY, app.frame.height * 0.75, "the map is free"); shot("ru-17e-path-folded-map")
+        app.coordinate(withNormalizedOffset: .init(dx: 0.7, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.35)))
+        app.coordinate(withNormalizedOffset: .init(dx: 0.12, dy: 0.3)).tap(); Thread.sleep(forTimeInterval: 1.5); XCTAssertTrue(strip.exists, "a tap on the map keeps the path")
+        drag(fold, to: 0.5, 0.4, in: app); XCTAssertTrue(hide.waitForExistence(timeout: 5)); gone(strip)
+        tap(fold); tap(strip); XCTAssertTrue(hide.waitForExistence(timeout: 5))
         tap(app.buttons["history"]); gone(hide); tap(app.buttons["history"]); XCTAssertTrue(hide.waitForExistence(timeout: 8)); tap(app.buttons["close"]); gone(hide)
         tap(app.buttons["settings"]); shot("ru-18-settings"); app.swipeUp(); shot("ru-19-settings-end"); app.swipeDown()
         tap(app.buttons["profile"]); shot("ru-20-profile"); back(app)
