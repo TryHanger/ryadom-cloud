@@ -90,7 +90,7 @@ struct MapScreen: View {
                 }
             }
             ForEach(session.friends) { f in
-                if let p = f.location {
+                if let p = f.location, app.trail == nil || app.trail?.friend == f.id { // others would cover the way
                     Annotation(f.name, coordinate: p.coordinate, anchor: .bottom) {
                         Pin(avatar: Avatar(name: f.name, color: .person(f.id), photo: photos[f.id], size: 44), name: f.name, chosen: app.selected == f.id, faded: app.selected != nil && app.selected != f.id)
                             .accessibilityElement(children: .ignore).accessibilityLabel(f.name).accessibilityAddTraits(.isButton)
@@ -222,7 +222,7 @@ struct MapScreen: View {
     private func dock(_ height: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
             if let f = chosen {
-                FriendCard(friend: f, limit: height * (size.isAccessibilitySize ? 0.3 : 0.33), center: { if let p = f.location { show([p]) } })
+                FriendCard(friend: f, limit: max(120, min(height * 0.33, height - 480)), center: { if let p = f.location { show([p]) } })
                     .modifier(Pull(down: { app.selected = nil })).id(f.id).transition(slide)
             } else {
                 FriendList(open: $open, limit: height * (size.isAccessibilitySize ? 0.5 : 0.4))

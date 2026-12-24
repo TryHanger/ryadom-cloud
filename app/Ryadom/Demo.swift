@@ -72,8 +72,8 @@ enum Demo {
             case ("GET", "paywall"): return json(Demo.shop)
             case ("GET", "friends") where parts.last == "path":
                 guard premium else { return fail(402, "premium_required") }
-                let steps = [(-900.0, -200.0, 8.5), (-700, -150, 8.3), (-640, 200, 8.1), (-640, 200, 5), (-300, 260, 4.9), (-250, 620, 4.6), (120, 660, 4.4), (120, 660, 2), (300, 700, 1.5), (180, 900, 1.2), (620, 900, 0.8)].map { Demo.point($0.0, $0.1, hoursAgo: $0.2) }
-                let day = [("way", 0, 2, 780, "walk"), ("stay", 2, 3, 0, ""), ("way", 3, 6, 1100, "car"), ("stay", 6, 7, 0, ""), ("gap", 7, 8, 0, ""), ("way", 8, 10, 670, ""), ("stay", 10, 10, 0, "")].map { kind, a, b, way, move in
+                let steps = [(-900.0, -200.0, 8.5), (-700, -150, 8.3), (-640, 200, 8.1), (-640, 200, 5), (-300, 260, 4.9), (-250, 620, 4.6), (120, 660, 4.4), (120, 660, 2), (330, 330, 1.5), (520, 560, 1.2), (620, 900, 0.8)].map { Demo.point($0.0, $0.1, hoursAgo: $0.2) }
+                let day = [("way", 0, 2, 780, "walk"), ("stay", 2, 3, 0, ""), ("way", 3, 6, 1100, "car"), ("stay", 6, 7, 0, ""), ("gap", 7, 8, 0, ""), ("way", 8, 10, 650, ""), ("stay", 10, 10, 0, "")].map { kind, a, b, way, move in
                     #"{"kind":"\#(kind)","from":"\#(steps[a].capturedAt.ISO8601Format())","to":\#(b > a ? "\"" + steps[b].capturedAt.ISO8601Format() + "\"" : "null"),"lat":\#(steps[a].lat),"lon":\#(steps[a].lon),"metres":\#(way),"move":\#(move.isEmpty ? "null" : "\"" + move + "\""),"first":\#(a),"last":\#(b)}"#
                 }.joined(separator: ",")
                 return json(#"{"points":["# + steps.map { #"{"lat":\#($0.lat),"lon":\#($0.lon),"at":"\#($0.capturedAt.ISO8601Format())"}"# }.joined(separator: ",") + #"],"day":["# + day + "]}")
