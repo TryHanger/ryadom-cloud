@@ -125,6 +125,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     @ObservationIgnored private let client: Client
     @ObservationIgnored private let vault: any Vault
     @ObservationIgnored private var outbox = Outbox(sharing: false)
+    @ObservationIgnored private var onScreen = false
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var tail: Task<Void, Never>?
@@ -179,6 +180,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
 
     /// The live channel is open only while the app is on screen.
     public func activate() {
+        onScreen = true
         guard phase == .signedIn, listener == nil else { return }
         outbox.networkReturned()
         listener = Task { [weak self] in await self?.listen() }
@@ -186,6 +188,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
     }
 
     public func deactivate() {
+        onScreen = false
         listener?.cancel()
         listener = nil
     }
@@ -264,7 +267,7 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
         me = p
         outbox.networkReturned() // the server has just answered
         setCollecting(p.sharing && permission != false)
-        if let myPoint { outbox.add(myPoint, staleAfter: settings.staleAfter) }
+        if let myPoint { outbox.add(myPoint, staleAfter: settings.staleAfter, onScreen: onScreen) }
         if p.hasAvatar, avatars[p.id] == nil { avatars[p.id] = try? await client.raw("GET", "/v1/users/\(p.id)/avatar") }
         await flush()
     }
@@ -320,9 +323,9 @@ public enum InviteResult: Equatable, Sendable { case code(Invite), paywall, tooM
         if phase == .starting { await enter() }
         if phase == .signedIn, me == nil { try? await loadMe() } // there was no connection at the start
         guard phase == .signedIn else { return .off }
-        outbox.add(p, staleAfter: settings.staleAfter)
+        outbox.add(p, staleAfter: settings.staleAfter, onScreen: onScreen)
         await flush()
-        if outbox.lastSent == p { return .sent }
+        if outbox.lastSent?.capturedAt == p.capturedAt { return .sent }
         if me == nil || outbox.waiting != nil { return .waiting }
         return outbox.sharing ? .skipped : .off
     }

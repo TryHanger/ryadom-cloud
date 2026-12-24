@@ -9,23 +9,38 @@ public struct SendingRules: Equatable, Sendable {
     /// Worse than this the point is useless, unless the person chose approximate location.
     public var maxAccuracy: Double = 200
 
+    /// Friends see when the place was last confirmed. While the app is on screen they should see "now", and that is said for three minutes.
+    public var confirmOnScreen: TimeInterval = 120
+    /// In the background, as often as the server keeps a point of a stay.
+    public var confirm: TimeInterval = 600
+
     public init() {}
 
-    public func shouldSend(_ new: Point, after last: Point?, staleAfter: TimeInterval) -> Bool {
+    public func shouldSend(_ new: Point, after last: Point?, staleAfter: TimeInterval, onScreen: Bool = false) -> Bool {
         guard new.accuracy >= 0 else { return false } // Core Location marks invalid points this way
         guard let last else { return true } // any first point is better than none
         let age = new.capturedAt.timeIntervalSince(last.capturedAt)
         guard age > 0 else { return false }
         if new.approximate != last.approximate { return true }
         // someone sitting at home must not look lost
-        if age >= staleAfter / 2 { return true }
+        if age >= min(staleAfter / 2, onScreen ? confirmOnScreen : confirm) { return true }
         if !new.approximate && new.accuracy > maxAccuracy { return false }
         // the first point was a rough guess, now the place is known
         if !new.approximate && last.accuracy > maxAccuracy { return true }
         // friends see the battery too: a big change is news even without moving
         if age >= 60, new.charging != last.charging || abs((new.battery ?? 0) - (last.battery ?? 0)) >= 5 { return true }
         // the move must be larger than the error of the measurement
-        return age >= minInterval && new.distance(to: last) >= max(minMove, new.accuracy)
+        return age >= minInterval && moved(new, from: last)
+    }
+
+    private func moved(_ new: Point, from last: Point) -> Bool { new.distance(to: last) >= max(minMove, new.accuracy) }
+
+    /// A person who stands still stays in the same place on the map: satellites shake it by some metres.
+    func settled(_ new: Point, after last: Point?) -> Point {
+        guard let last, new.approximate == last.approximate, new.accuracy >= last.accuracy, !moved(new, from: last) else { return new }
+        var p = new
+        (p.lat, p.lon, p.accuracy) = (last.lat, last.lon, last.accuracy)
+        return p
     }
 }
 
@@ -65,10 +80,12 @@ public struct Outbox: Equatable, Sendable {
     }
 
     /// Nothing is collected while sharing is off.
-    public mutating func add(_ p: Point, staleAfter: TimeInterval) {
+    public mutating func add(_ new: Point, staleAfter: TimeInterval, onScreen: Bool = false) {
         guard sharing else { return }
-        if let newest = waiting ?? inFlight, newest.capturedAt >= p.capturedAt { return }
-        if rules.shouldSend(p, after: waiting ?? inFlight ?? lastSent, staleAfter: staleAfter) {
+        if let newest = waiting ?? inFlight, newest.capturedAt >= new.capturedAt { return }
+        let last = waiting ?? inFlight ?? lastSent
+        if rules.shouldSend(new, after: last, staleAfter: staleAfter, onScreen: onScreen) {
+            let p = rules.settled(new, after: last)
             waiting = p
             if !p.approximate { keep(LatePoint(lat: p.lat, lon: p.lon, accuracy: p.accuracy, at: p.capturedAt, visit: false)) }
         }

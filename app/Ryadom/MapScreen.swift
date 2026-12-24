@@ -270,7 +270,7 @@ private struct WayWatch: ViewModifier {
             .onChange(of: app.step) { show() }
             .task(id: app.trail?.friend) { await app.followTrail() }
             .task(id: stays.map(PlaceNames.key)) { for p in stays { await app.places.find(p) } }
-            .task(id: app.location.status) { await app.askMotion() }
+            .task(id: app.canAskMotion) { await app.askMotion() }
     }
 }
 

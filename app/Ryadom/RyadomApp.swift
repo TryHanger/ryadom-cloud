@@ -157,10 +157,13 @@ struct Selling: Identifiable, Equatable { var trigger: String, auto = false; var
     }
 
     /// "On foot" or "by car" needs the motion sensor. Asked when the map is already in use, not together with the question about location.
+    /// The friends load after the map has appeared, so it is not enough to look once.
+    var canAskMotion: Bool { location.status == .authorizedAlways && session.me?.sharing == true && !session.friends.isEmpty && path.isEmpty && selling == nil }
+
     func askMotion() async {
-        guard location.status == .authorizedAlways, session.me?.sharing == true, !session.friends.isEmpty else { return }
+        guard canAskMotion else { return }
         try? await Task.sleep(for: .seconds(4))
-        guard active, !Task.isCancelled, path.isEmpty, selling == nil else { return }
+        guard active, !Task.isCancelled, canAskMotion else { return }
         await motion.ask()
     }
 

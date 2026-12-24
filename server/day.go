@@ -89,10 +89,30 @@ func findStops(p []pathPoint) []stop {
 			i++
 			continue
 		}
+		// i may be up to a hundred metres before the place itself, so a shaking point could cut the stay in two: look again from the place
+		if k := j; k < len(p) && still(p, at, k) {
+			for k < len(p) && still(p, at, k) {
+				k++
+			}
+			if j = k; j == len(p) {
+				break
+			}
+			left = p[j-1].At
+			if way := p[j-1].to(p[j]); way <= leftNear {
+				if t := p[j].At.Add(-time.Duration(way / 1.2 * float64(time.Second))); t.After(left) {
+					left = t
+				}
+			}
+		}
 		out = append(out, stop{p[at].Lat, p[at].Lon, p[i].At, left, i, j - 1})
 		i = j
 	}
 	return out
+}
+
+// still: after a pause the phone was at the place again. Steps of a walk nearby are not a stay.
+func still(p []pathPoint, place, i int) bool {
+	return p[i].At.Sub(p[i-1].At) > gapTime && p[place].to(p[i]) <= stopRadius
 }
 
 func tellDay(p []pathPoint, now time.Time) []leg {
@@ -115,6 +135,9 @@ func tellDay(p []pathPoint, now time.Time) []leg {
 		here--
 	}
 	stay := here >= first && now.Sub(p[here].At) >= stopTime
+	for place := here; stay && here > first && p[here].At.Sub(p[here-1].At) > gapTime && p[place].to(p[here-1]) <= stopRadius; {
+		here-- // the same place, see findStops
+	}
 	if !stay {
 		here = len(p) - 1
 	}

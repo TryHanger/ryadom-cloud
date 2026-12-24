@@ -73,6 +73,10 @@ func TestDay(t *testing.T) {
 		"a short pause": {[]pathPoint{at(0, 0), at(200, 2), at(260, 10), at(460, 12)}, 13, "way 0-12 460m"},
 		"walk to a car": {[]pathPoint{at(0, 0, "walk"), at(300, 4, "walk"), at(500, 7), at(3000, 9, "car"), at(9000, 13, "car")}, 14, "way 0-7 500m walk, way 7-13 8500m car"},
 		"a wrong guess": {[]pathPoint{at(0, 0, "car"), at(3000, 3, "car"), at(4000, 4, "walk"), at(9000, 8, "car")}, 9, "way 0-8 9000m car"},
+		// the satellites shake: one stay, not two with a way of some metres between them
+		"restless":      {[]pathPoint{at(0, 0), at(200, 2), at(290, 3), at(305, 13), at(270, 40), at(900, 50)}, 51, "way 0-2 200m, stay 2-41, gap 41-50"},
+		"restless now":  {[]pathPoint{at(0, 0), at(200, 2), at(290, 3), at(305, 13), at(270, 40)}, 60, "way 0-3 290m, stay 3-"},
+		"shakes back":   {[]pathPoint{at(0, 0), at(400, 5), at(340, 6), at(430, 30), at(445, 31)}, 60, "way 0-6 460m, stay 6-"},
 		"two in a row":  {[]pathPoint{at(0, 0), at(300, 20), at(600, 40)}, 41, "stay 0-16, way 16-20 300m, stay 20-36, way 36-40 300m"},
 	} {
 		got := []string{}

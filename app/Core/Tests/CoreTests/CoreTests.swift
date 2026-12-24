@@ -57,7 +57,7 @@ let settings = Settings(freeInvites: 1, premiumInvites: 20, maxFriends: 100, sta
     }
     @Test func firstPointGoesEvenIfPoor() { #expect(send(pt(acc: 900), nil)) }
     @Test func invalidPointNeverGoes() { #expect(!send(pt(acc: -1), nil)) }
-    @Test func standingStillIsQuiet() { #expect(!send(pt(5, at: 600), pt())) }
+    @Test func standingStillIsQuiet() { #expect(!send(pt(5, at: 599), pt())) }
     @Test func movingIsSent() { #expect(send(pt(60, at: 10), pt())) }
     @Test func notTooOften() { #expect(!send(pt(60, at: 3), pt())) }
     @Test func jumpInsideErrorIsNoise() { #expect(!send(pt(60, at: 60, acc: 100), pt())) }
@@ -68,8 +68,22 @@ let settings = Settings(freeInvites: 1, premiumInvites: 20, maxFriends: 100, sta
     }
     @Test func switchToApproximateIsSentAtOnce() { #expect(send(pt(at: 1, acc: 5000, approx: true), pt())) }
     @Test func stillPersonStaysFresh() {
-        #expect(!send(pt(at: stale / 2 - 1), pt()))
-        #expect(send(pt(at: stale / 2), pt()))
+        #expect(!send(pt(at: 599), pt()))
+        #expect(send(pt(at: 600), pt()))
+        // the time grows old sooner than that
+        #expect(rules.shouldSend(pt(at: 300), after: pt(), staleAfter: 600))
+    }
+    @Test func openAppShowsThePersonNow() {
+        #expect(!rules.shouldSend(pt(at: 119), after: pt(), staleAfter: stale, onScreen: true))
+        #expect(rules.shouldSend(pt(at: 120), after: pt(), staleAfter: stale, onScreen: true))
+    }
+    @Test func standingStillDoesNotShakeThePlace() {
+        #expect(rules.settled(pt(18, at: 600), after: pt()) == pt(at: 600)) // the same place, the new time
+        #expect(rules.settled(pt(200, at: 600, acc: 300), after: pt()) == pt(at: 600))
+        #expect(rules.settled(pt(18, at: 600, acc: 5), after: pt()) == pt(18, at: 600, acc: 5)) // measured better
+        #expect(rules.settled(pt(60, at: 600), after: pt()) == pt(60, at: 600))
+        #expect(rules.settled(pt(at: 1, acc: 5000, approx: true), after: pt()) == pt(at: 1, acc: 5000, approx: true)) // exact place is hidden now
+        #expect(rules.settled(pt(3), after: nil) == pt(3))
     }
     @Test func olderPointNeverGoes() { #expect(!send(pt(900, at: -10), pt())) }
 }
@@ -80,6 +94,15 @@ let settings = Settings(freeInvites: 1, premiumInvites: 20, maxFriends: 100, sta
         for i in 0..<5 { box.add(pt(Double(i) * 100, at: Double(i) * 60), staleAfter: stale) }
         #expect(box.next(now: t0) == pt(400, at: 240))
         #expect(box.next(now: t0) == nil)
+    }
+    @Test func stillPersonIsConfirmedInTheSamePlace() {
+        var box = Outbox(sharing: true)
+        box.add(pt(), staleAfter: stale)
+        box.delivered(box.next(now: t0)!)
+        box.add(pt(18, at: 300), staleAfter: stale)
+        #expect(box.next(now: t0) == nil)
+        box.add(pt(18, at: 300), staleAfter: stale, onScreen: true)
+        #expect(box.next(now: t0) == pt(at: 300))
     }
     @Test func oneRequestAtATime() {
         var box = Outbox(sharing: true)
